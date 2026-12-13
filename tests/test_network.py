@@ -1,0 +1,112 @@
+import json
+import subprocess
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import mesh
+
+
+class NetworkTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.enterContext(patch.object(mesh, "CONFIG", Path(folder.name)))
+        self.enterContext(patch.object(mesh, "kvm_state", return_value="inactive"))
+        self.local = self.enterContext(patch.object(mesh, "local_addresses", return_value=[]))
+        self.run_tool = self.enterContext(patch.object(mesh, "run"))
+
+    def test_guide_is_per_peer(self):
+        with patch.object(mesh.connection, "agent_installed", return_value=False), \
+             patch.object(mesh.shutil, "which", return_value=None):
+            self.assertTrue(mesh.status()["setup"])
+            mesh.save_profile("lan", "192.168.1.25", "top")
+            self.assertEqual(mesh.dispatch("finishSetup"), "refresh")
+            self.assertFalse(mesh.status()["setup"])
+            mesh.save_profile("lan", "192.168.1.26", "top")
+            self.assertTrue(mesh.status()["setup"])
+            mesh.save_profile("lan", "192.168.1.25", "left")
+            mesh.dispatch("restartSetup")
+            self.assertTrue(mesh.status()["setup"])
+
+    def test_lan_without_tailscale(self):
+        self.run_tool.side_effect = ["192.168.0.25", "left"]
+        self.assertEqual(mesh.dispatch("lan"), "refresh")
+        config = tomllib.loads(mesh.mouse_config(mesh.profile()).read_text())
+        self.assertEqual(config["clients"][0]["position"], "left")
+        self.assertEqual(config["clients"][0]["ips"], ["192.168.0.25"])
+        self.assertTrue(all(call.args[0] == "zenity" for call in self.run_tool.call_args_list))
+
+    def test_tailnet_filters_offline_and_invalid(self):
+        peers = {"a": {"Online": True, "TailscaleIPs": ["100.64.2.1", "fd00::1"]},
+                 "b": {"Online": False, "TailscaleIPs": ["100.64.2.2"]}}
+        self.run_tool.side_effect = [json.dumps({"BackendState": "Running", "Peer": peers}),
+                                     "100.64.2.1", "right"]
+        self.assertEqual(mesh.dispatch("tailscale"), "refresh")
+        self.assertNotIn("100.64.2.2", self.run_tool.call_args_list[1].args)
+        self.assertEqual(mesh.profile()["mode"], "tailscale")
+
+    def test_cancel_keeps_previous_selection(self):
+        mesh.save_profile("lan", "10.0.0.2", "left")
+        self.run_tool.side_effect = ["10.0.0.3", subprocess.CalledProcessError(1, "zenity")]
+        self.assertEqual(mesh.dispatch("lan"), "cancel")
+        self.assertEqual(mesh.profile()["ip"], "10.0.0.2")
+
+    def test_reuse_and_isolate_configs(self):
+        mesh.save_profile("lan", "10.0.0.2", "left")
+        original = mesh.mouse_config(mesh.profile())
+        original.write_text("# saved settings")
+        mesh.save_profile("tailscale", "100.64.2.1", "left")
+        self.assertNotEqual(original, mesh.mouse_config(mesh.profile()))
+        mesh.save_profile("lan", "10.0.0.2", "left")
+        self.assertEqual(original.read_text(), "# saved settings")
+
+    def test_reject_self_address(self):
+        self.local.return_value = ["192.168.0.5"]
+        self.run_tool.return_value = "192.168.0.5"
+        self.assertEqual(mesh.dispatch("lan"), "invalidIp")
+        self.assertIn("192.168.0.5", self.run_tool.call_args.args[-1])
+        self.assertFalse(mesh.profile())
+
+    def test_accent_saved_and_reset_locally(self):
+        self.assertEqual(mesh.dispatch("accent", "#BB9AF7"), {"accent": "#bb9af7"})
+        self.assertEqual(mesh.dispatch("accent", "bad"), "failed")
+        self.assertEqual(mesh.accent(), "#bb9af7")
+        self.run_tool.assert_not_called()
+        self.run_tool.return_value = "rgb(112,214,196)"
+        self.assertEqual(mesh.dispatch("accent", "custom"), {"accent": "#70d6c4"})
+        self.assertEqual(mesh.dispatch("accent", "theme"), {"accent": ""})
+        self.assertFalse((mesh.CONFIG / "accent").exists())
+
+    def test_syncthing_setup_opens_ui_only_on_demand(self):
+        with patch.object(mesh, "active_profile", return_value={}):
+            self.assertEqual(mesh.dispatch("syncSetup"), "syncHelp")
+        self.assertEqual([item.args for item in self.run_tool.call_args_list], [
+            ("systemctl", "--user", "start", "syncthing.service"), ("syncthing", "browser")])
+
+    def test_invalid_input(self):
+        for address in ("127.0.0.1", "8.8.8.8", "100.64.2.1", "10.0.0.1\n[other]"):
+            self.assertFalse(mesh.valid_ip("lan", address))
+        self.assertFalse(mesh.valid_ip("tailscale", "10.0.0.1"))
+
+    def test_kde_keeps_other_addresses(self):
+        self.run_tool.return_value = '{"type":"as","data":["10.1.2.3"]}'
+        mesh.add_kde_address("100.64.2.1")
+        self.assertEqual(self.run_tool.call_args_list[1].args[-3:], ("2", "10.1.2.3", "100.64.2.1"))
+
+    def test_external_kvm_and_offline_target(self):
+        mesh.save_profile("lan", "10.1.2.3", "right")
+        mesh.kvm_state.return_value = "external"
+        self.assertEqual(mesh.dispatch("configure"), "externalActive")
+        self.assertEqual(mesh.dispatch("start"), "refresh")
+        self.run_tool.assert_not_called()
+        self.run_tool.return_value = ""
+        self.assertEqual(mesh.dispatch("clipboard", "gone"), "offline")
+
+    def test_name_is_plain_text(self):
+        self.run_tool.return_value = 'dev_1 <img src="https://example.invalid/image">\n'
+        self.assertTrue(mesh.devices()["dev_1"].startswith("<img"))
+        panel = (Path(mesh.__file__).parent / "MeshPanel.qml").read_text()
+        self.assertIn("textFormat: Text.PlainText", panel)

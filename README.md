@@ -1,0 +1,92 @@
+# Omarchy Mesh 1.5.1
+
+[Leia em português](LEIA-ME.md)
+
+Share a mouse and keyboard across two computers. Send files, text and links to paired KDE Connect devices. The bar widget includes setup, screen positioning and a local color picker. English and Brazilian Portuguese are included.
+
+![First run, overview and screen placement in Portuguese with sample devices](preview.png)
+
+## Install on both computers
+
+Use a graphical Omarchy session with the Quickshell bar. From a trusted copy of the extracted release, run as your regular user.
+
+```sh
+bash install.sh
+```
+
+For an existing Git installation through Omarchy, enable the widget and open **Screens → Install and connect** instead. Use `omarchy plugin update bsantos.mesh` for Git updates. The local installer leaves Git checkouts and symbolic links in place.
+
+Choose the same connection type on both computers.
+
+| Choice | When to use it | What happens |
+| --- | --- | --- |
+| Local network | Both computers are on the same home or office network | Enter the private IPv4 address shown on the other computer. No account needed. |
+| Tailscale | Computers on different networks, or an existing tailnet | Mesh installs Tailscale if missing, starts its service if needed and asks you to sign in if disconnected. Pick the other online computer. |
+
+The installer preserves existing profiles by default. You can also run `bash install.sh --lan`, `bash install.sh --tailscale` or `bash install.sh --keep`. Stop input sharing before switching networks. The installer may restart the Omarchy shell if it still displays an older widget.
+
+Omarchy installs missing packages with your system authorization. The base list includes Python, jq, Lan Mouse, KDE Connect, KConfig, Zenity, wl-clipboard, iputils, iproute2, procps-ng, inotify-tools, D-Bus, OpenSSL 3.5 or later and Syncthing. Only the Tailscale option requests Tailscale. Syncthing is optional for using the keyboard and mouse. Choosing a network does not create a Syncthing share.
+
+## First connection
+
+1. Select the edge of this computer that leads to the other screen.
+2. Open Lan Mouse on both computers. Compare fingerprints directly and approve each device. Save and close the standalone apps before enabling the header switch. The setup guide can be reopened under **Screens**.
+3. For file and clipboard sharing, pair both ends in KDE Connect. Use **Add this IP to KDE Connect** if discovery fails. Select the recipient and enable the clipboard plugin on both ends for two-way sync. Mesh disables sending password-marked content when enabling automatic sync. Some apps copy secrets without marking them.
+4. Move the cursor into an editor on the other computer, type a test word and return across the opposite edge. If Lan Mouse cannot identify a unique running client, pause sharing before adjusting the layout.
+5. Under **Screens**, choose one of six colors, use the palette for a custom color or select **Theme**. This preference stays on the current computer.
+
+The plugin runs without the original Mesh agent. If the agent is installed and configured, the same widget also offers its optional Android screenshots, remote clipboard retrieval and mobile companion. These features require the separate agent. Choose one clipboard sync provider per pair. The agent controls its own sharing state.
+
+## Optional screen synchronization
+
+On a new setup, use **Screens → Start and open Syncthing** on each PC, pair the devices in Syncthing and share a dedicated two-way folder called `~/MeshSync` only between computers you trust. Refresh the panel. The button starts the user service for this session. Configure Syncthing to start at login if desired. Without a shared folder, select opposite edges manually.
+
+Mesh uses `OMARCHY_MESH_SHARED` from the shell environment first, then `~/MeshSync` with its Syncthing marker, then an existing Syncthing folder at `~/Work` for compatibility. Anyone with write access to the selected folder can influence screen positions. Use a dedicated folder when other people have access to Work.
+
+Place the notebook above the desktop. The desktop uses the top edge and the notebook uses the bottom edge. **Screens aligned** means both computers recorded opposite edges for the same revision. This status can remain visible while a computer sleeps. A new edit waits for the other computer to confirm it.
+
+Each side writes its version, edge, revision and origin to its own file under `.omarchy-mesh-sync`. The pair directory derives from the two IPv4 addresses. Higher revisions win. Ties prefer vertical layouts, then a stable device order. The layout files contain no clipboard data.
+
+A local inotify watcher picks up incoming files. On a change, Mesh requests a scan of only the changed Mesh file through Syncthing’s local HTTP interface on 127.0.0.1. It reads the API key from the local Syncthing configuration for that request. Other configurations fall back to normal Syncthing delays. Mesh leaves project scan schedules alone.
+
+## Signed local updates
+
+Install 1.5.0 manually on both machines to migrate from Ed25519 to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Git installations use Omarchy’s update command.
+
+For a local update, place the new source in `omarchy-mesh-public` inside the shared folder. Install it on the first PC. The installer signs the version and SHA-384 hashes of the runtime files with a dedicated ML-DSA-65 key. It saves the private key in the local Mesh configuration under `signing/device-ml-dsa-65.pem`. Keep that directory private. If you connected Syncthing after installation, announce the current version with the following command.
+
+```sh
+python3 -B ~/.config/omarchy/plugins/bsantos.mesh/mesh.py announce
+```
+
+When a newer version arrives, compare **Verify other PC’s key** with **Screens → This PC’s key** on the sending machine. Check the entire fingerprint directly. Cancel if it differs. Accepting a key replaces the previous trusted signer. A signature authenticates the sending device. Review the source before installing or signing a release.
+
+The install button appears after local trust, signature and file checks. Mesh verifies the staged copy again, validates the plugin, swaps directories and keeps the old copy under `~/.config/omarchy/.mesh-install.*`. Check the loaded version with `omarchy-shell bsantos.mesh uiVersion`. If the interface is stale, run `omarchy restart shell`.
+
+## Transport security
+
+ML-DSA-65 authenticates Mesh update packages. Layout records are still unsigned. The plugin relies on Lan Mouse for input, KDE Connect for clipboard and file transfers, and Syncthing for shared folders. Those apps control their own transport and routing. See the [Tailscale post-quantum documentation](https://tailscale.com/docs/concepts/post-quantum-cryptography) for traffic carried by Tailscale.
+
+## Connection and removal
+
+Opening or refreshing the panel measures latency with ICMP. Firewalls can block ping while sharing works. With reconnect enabled, a local logind wake event triggers a check after resume. Mesh uses events for layout and version changes. The connected apps and the optional agent manage their own traffic.
+
+Turn off input and clipboard sharing before removing the widget. Remove manually added addresses and pairing permissions in the corresponding apps as needed.
+
+```sh
+omarchy plugin remove bsantos.mesh
+```
+
+This leaves applications, services, keys and profiles in place. Local settings are under `~/.config/omarchy-mesh-public` or the equivalent XDG configuration directory.
+
+## Development checks
+
+Keep the version in manifest.json and Panel.qml in sync. Run these checks in an Omarchy development environment.
+
+```sh
+omarchy plugin validate .
+bash -n install.sh
+python3 -B -m unittest discover -s tests
+```
+
+Installer tests use temporary homes and simulated package, login and desktop commands. Verify real keyboard transfer, suspension and reconnection on two graphical sessions before distributing a release.

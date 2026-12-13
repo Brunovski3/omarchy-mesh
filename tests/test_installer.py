@@ -1,0 +1,74 @@
+"""Run the actual installer in a private home with fake desktop and package tools."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallerTest(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.dest = self.home / ".config/omarchy/plugins/bsantos.mesh"
+        self.log = self.home / "calls"
+        self.env = dict(HOME=str(self.home), PATH=str(self.home)+":/usr/bin",
+                        LANG="en_US.UTF-8", LOG=str(self.log),
+                        VERSION=json.loads((ROOT / "manifest.json").read_text())["version"])
+        for name, body in {
+            "omarchy-shell": 'if [[ $2 == uiVersion ]]; then echo "$VERSION"; fi',
+            "omarchy": 'if [[ $2 == validate ]]; then exec /usr/bin/omarchy-plugin-validate "$3"; fi',
+            "pacman": "exit 1",
+            "sudo": "exit 0",
+            "systemctl": 'if [[ $1 == is-active ]]; then exit 1; fi; echo inactive',
+            "pgrep": "exit 1",
+            "gum": 'if [[ $CANCEL == yes ]]; then exit 130; fi; echo "$3"',
+            "zenity": '''if [[ $* == *--entry* ]]; then echo 192.168.0.25
+                         elif [[ $* == *--column=IP* ]]; then echo 100.64.1.9
+                         else echo top; fi''',
+            "tailscale": '''if grep -q 'sudo tailscale up' "$LOG"; then
+              echo '{"BackendState":"Running","Peer":{"a":{"Online":true,"HostName":"PC","TailscaleIPs":["100.64.1.9"]}}}'
+              else echo '{"BackendState":"NeedsLogin"}'; fi''',
+        }.items():
+            tool = self.home / name
+            tool.write_text('#!/bin/bash\necho "'+name+' $*" >> "$LOG"\n'+body+'\n')
+            tool.chmod(0o755)
+
+    def install(self, *options, check=True):
+        return subprocess.run(["bash", "install.sh", *options], env=self.env, cwd=ROOT,
+                              capture_output=True, text=True, timeout=20, check=check)
+
+    def profile(self):
+        return json.loads((self.home / ".config/omarchy-mesh-public/network.json").read_text())
+
+    def test_fresh_local_then_reinstall(self):
+        self.install()
+        self.assertEqual(self.profile(), {"mode":"lan", "ip":"192.168.0.25", "edge":"top"})
+        self.assertTrue((self.dest/"install.sh").exists())
+        self.assertIn("lan-mouse kdeconnect", self.log.read_text())
+        self.assertNotIn("tailscale", self.log.read_text())
+        self.assertNotIn("sudo ", self.log.read_text())
+        self.install()
+        self.assertEqual(self.log.read_text().count("gum choose"), 1)
+        self.assertEqual(self.profile()["mode"], "lan")
+
+    def test_fresh_tailscale(self):
+        self.install("--tailscale")
+        self.assertEqual(self.profile()["ip"], "100.64.1.9")
+        self.assertIn("sudo systemctl enable --now tailscaled.service", self.log.read_text())
+        self.assertIn("sudo tailscale up", self.log.read_text())
+
+    def test_cancel_before_packages(self):
+        self.env["CANCEL"] = "yes"
+        self.assertEqual(self.install(check=False).returncode, 130)
+        self.assertNotIn("pkg add", self.log.read_text())
+        self.assertFalse(self.dest.exists())
+
+    def test_catalog_setup_preserves_checkout(self):
+        self.install("--keep")
+        (self.dest/".git").mkdir()
+        self.install("--prepare", "lan")
+        self.assertTrue((self.dest/".git").is_dir())
+        self.assertEqual(self.profile()["mode"], "lan")

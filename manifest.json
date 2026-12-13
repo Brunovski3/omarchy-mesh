@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "bsantos.mesh",
+  "name": "Omarchy Mesh",
+  "version": "1.5.1",
+  "author": "Brunovski3",
+  "license": "MIT",
+  "description": "Share input, arrange screens, monitor latency and sync clipboard content over LAN or Tailscale.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Mesh",
+    "description": "Control Lan Mouse and share with paired devices.",
+    "category": "Network",
+    "defaultSection": "right",
+    "allowMultiple": false,
+    "defaults": {},
+    "schema": []
+  }
+}
