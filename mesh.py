@@ -531,6 +531,9 @@ def dispatch(action, target=""):
         return pair_syncthing(action)
     if action in ("shareSync", "acceptSync"):
         return setup_sync(accept=action == "acceptSync") if data else "chooseNetwork"
+    if action == "openSyncManager":
+        run("syncthing", "browser")
+        return "cancel"
     if action == "syncSetup":
         run("systemctl", "--user", "start", "syncthing.service")
         run("syncthing", "browser")

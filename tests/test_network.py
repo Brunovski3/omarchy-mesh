@@ -127,6 +127,11 @@ class NetworkTest(unittest.TestCase):
             self.assertEqual(mesh.dispatch("acceptSync"), "syncNoInvite")
             share.assert_not_called()
 
+    def test_manage_sync_opens_browser_without_starting_service(self):
+        with patch.object(mesh, "active_profile", return_value={}):
+            self.assertEqual(mesh.dispatch("openSyncManager"), "cancel")
+        self.run_tool.assert_called_once_with("syncthing", "browser")
+
     def test_invalid_input(self):
         for address in ("127.0.0.1", "8.8.8.8", "100.64.2.1", "10.0.0.1\n[other]"):
             self.assertFalse(mesh.valid_ip("lan", address))

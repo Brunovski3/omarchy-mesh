@@ -515,6 +515,19 @@ Column {
           visible: panel.alignment.syncFolderReady === true || panel.alignment.syncEnabled === true
         }
       }
+      Label {
+        width: parent.width
+        visible: panel.alignment.syncFolderReady === true || panel.alignment.syncEnabled === true
+        text: panel.strings.t("syncTransferHelp")
+        wrapMode: Text.Wrap
+        font.pixelSize: Style.font.caption
+        color: Qt.alpha(panel.ink, 0.8)
+      }
+      RowLayout {
+        width: parent.width
+        visible: panel.alignment.syncFolderReady === true || panel.alignment.syncEnabled === true
+        Action { action: "openSyncManager" }
+      }
       RowLayout {
         width: parent.width
         visible: panel.syncStatus !== "meshSyncChecking" && !panel.alignment.syncFolderReady

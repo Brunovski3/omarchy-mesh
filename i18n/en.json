@@ -100,7 +100,7 @@
   "postQuantumUpdates": "Post-quantum update signatures · ML-DSA-65",
   "syncOnHelp": "Incoming changes from ~/MeshSync can move the Lan Mouse edge. Signed updates still require your confirmation.",
   "enableSync": "Enable Mesh sync",
-  "disableSync": "Disable Mesh sync",
+  "disableSync": "Disable in Mesh only",
   "syncFolderMissing": "Share ~/MeshSync with Syncthing before enabling sync.",
   "meshSync": "Mesh sync",
   "meshSyncChecking": "Checking…",
@@ -120,5 +120,7 @@
   "syncPeerAdded": "Computer added. Open Add the other PC on the opposite side and confirm the request. If it hasn’t appeared, use the ID.",
   "invalidSyncId": "Invalid ID. Paste the ID copied from the other computer.",
   "acceptSync": "Accept invitation",
-  "syncNoInvite": "No invitation yet. Send one from the other PC, wait a few seconds, then try again."
+  "syncNoInvite": "No invitation yet. Send one from the other PC, wait a few seconds, then try again.",
+  "syncTransferHelp": "Disabling in Mesh stops layout changes and update checks. Syncthing may still transfer files in ~/MeshSync. To stop file transfers, pause or remove the MeshSync folder in Syncthing.",
+  "openSyncManager": "Manage folder in Syncthing"
 }

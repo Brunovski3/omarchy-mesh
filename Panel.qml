@@ -17,7 +17,7 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.5.5"
+  readonly property string pluginVersion: "1.5.6"
 
   function request(action, target) {
     if (worker.running) return

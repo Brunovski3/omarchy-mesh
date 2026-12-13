@@ -1,4 +1,4 @@
-# Omarchy Mesh 1.5.5
+# Omarchy Mesh 1.5.6
 
 No PC e no notebook, extraia o pacote e abra um terminal dentro da pasta extraída.
 
@@ -22,6 +22,8 @@ Abra o Lan Mouse nos dois computadores, confira as impressões digitais, autoriz
 3. No computador que recebeu, clique em **Aceitar convite**. Se ainda não apareceu, espere alguns segundos e tente novamente.
 
 O Mesh cria `~/MeshSync` nos dois lados e ativa a sincronização. Você pode deixar os registros antigos em `~/Work` onde estão. Sem sincronização, configure as bordas opostas manualmente.
+
+**Desativar só no Mesh** interrompe a aplicação de posições e a busca de atualizações. O Syncthing pode continuar transferindo arquivos em `~/MeshSync`. Para interromper as transferências, clique em **Gerenciar pasta no Syncthing**, encontre **MeshSync** e use **Pausar** ou **Editar → Remover**. Repita no outro computador se quiser pausar ou remover o compartilhamento lá também.
 
 Escolha uma das seis cores em **Telas**, abra a paleta para personalizar ou clique em **Tema** para seguir o Omarchy. A preferência fica neste computador.
 

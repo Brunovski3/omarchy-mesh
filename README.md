@@ -1,4 +1,4 @@
-# Omarchy Mesh 1.5.5
+# Omarchy Mesh 1.5.6
 
 Share a mouse and keyboard across two computers. Send files, text and links to paired KDE Connect devices. The bar widget includes setup, screen positioning and a local color picker. English and Brazilian Portuguese are included.
 
@@ -43,7 +43,9 @@ The plugin runs without the original Mesh agent. If the agent is installed and c
 
 Mesh creates the dedicated `~/MeshSync` folder on both computers and enables syncing. This flow uses the Syncthing HTTP API on loopback and starts the Syncthing user service as needed. You can also share the dedicated folder manually in Syncthing and enable it in Mesh. Without sync, choose opposite screen edges manually.
 
-Mesh uses the dedicated `~/MeshSync` folder. Version 1.5.2 starts with sync turned off, including on systems that previously shared layouts through `~/Work`. Enable it separately on each device. Only share `~/MeshSync` with devices you trust to change screen positions. Use **Disable Mesh sync** to stop applying incoming changes. Existing records in Work can be left in place.
+Mesh uses the dedicated `~/MeshSync` folder. Version 1.5.2 starts with sync turned off, including on systems that previously shared layouts through `~/Work`. Enable it separately on each device. Only share `~/MeshSync` with devices you trust to change screen positions. Existing records in Work can be left in place.
+
+**Disable in Mesh only** stops applying incoming screen positions and checking for Mesh updates. The Syncthing share stays configured and can still transfer files placed in `~/MeshSync`. To stop transfers, select **Manage folder in Syncthing** in the Mesh panel. In Syncthing, find **MeshSync** and choose **Pause**, or choose **Edit → Remove** to unshare the folder on that computer. Repeat on the other computer if you want its share paused or removed too. Check the folder status in Syncthing before placing any files there.
 
 Place the notebook above the desktop. The desktop uses the top edge and the notebook uses the bottom edge. **Screens aligned** means both computers recorded opposite edges for the same revision. This status can remain visible while a computer sleeps. A new edit waits for the other computer to confirm it.
 
