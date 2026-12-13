@@ -24,6 +24,9 @@ class PairTest(unittest.TestCase):
         self.enterContext(patch.object(sync, "WORK", self.base))
         self.enterContext(patch.object(sync, "SHARED", self.base / ".omarchy-mesh-sync"))
         (self.base / ".stfolder").mkdir()
+        for config in (self.base / "0", self.base / "1", self.base / "config"):
+            with patch.object(connection, "BASE", config):
+                connection.write_atomic(sync.sync_flag(), "enabled")
         self.state = self.enterContext(patch.object(mesh, "kvm_state", return_value="inactive"))
         self.ips = ("192.168.0.5", "192.168.0.25")
         for i, edge in enumerate(("top", "right")):
@@ -38,6 +41,27 @@ class PairTest(unittest.TestCase):
             if edge:
                 self.assertEqual(mesh.dispatch("edge", edge), "refresh")
             return mesh.dispatch("reconcile")
+
+    def test_opt_in_required_even_when_both_folders_are_shared(self):
+        old_work = self.base / "Work"
+        (old_work / ".stfolder").mkdir(parents=True)
+        with patch.object(connection, "BASE", self.base / "1"):
+            sync.sync_flag().unlink()
+        self.node(0, "top")
+        result = self.node(1)
+        self.assertEqual(result["layout"], "unlinked")
+        self.assertFalse(result["syncEnabled"])
+        self.assertNotIn("peerPath", result)
+        self.assertFalse((old_work / ".omarchy-mesh-sync").exists())
+        with patch.object(connection, "BASE", self.base / "1"), \
+             patch.object(mesh, "CONFIG", self.base / "1"):
+            self.assertEqual(mesh.active_profile()["edge"], "right")
+            self.assertEqual(mesh.dispatch("enableSync"), "refresh")
+        self.assertEqual(self.node(1)["edge"], "bottom")
+        with patch.object(connection, "BASE", self.base / "1"), \
+             patch.object(mesh, "CONFIG", self.base / "1"):
+            self.assertEqual(mesh.dispatch("disableSync"), "refresh")
+        self.assertEqual(self.node(1)["layout"], "unlinked")
 
     def test_first_migration_and_all_directions(self):
         self.assertEqual(self.node(1)["layout"], "pending")
@@ -110,6 +134,40 @@ class PairTest(unittest.TestCase):
             self.assertEqual(Path(local["peerPath"]).name, "b.json")
             self.assertEqual(self.node(0)["layout"], "aligned")
 
+    def test_guided_setup_creates_and_accepts_only_mesh_share(self):
+        offer_id = "omarchy-mesh-" + "3" * 16
+        own = "-".join(["AAAAAAA"] * 8)
+        peer = "-".join(["BBBBBBB"] * 8)
+        config = object()
+        valid = {"label": "MeshSync", "receiveEncrypted": False, "remoteEncrypted": False}
+        offers = {
+            offer_id: {"offeredBy": {peer: valid}},
+            "unrelated-folder": {"offeredBy": {peer: valid}},
+            "omarchy-mesh-" + "4" * 16: {"offeredBy": {peer: {**valid, "receiveEncrypted": True}}},
+        }
+        dedicated = self.base / "fresh-MeshSync"
+        with patch.object(sync, "WORK", dedicated), \
+             patch.object(sync, "SHARED", dedicated / ".omarchy-mesh-sync"), \
+             patch.object(sync, "syncthing_request", return_value=offers) as api:
+            self.assertEqual(sync.pending_folders(config, {peer: "Notebook"}),
+                             {offer_id + ":" + peer: (offer_id, peer)})
+            api.return_value = [{"id": "work", "path": str(self.base / "Work")}]
+            self.assertTrue(sync.share_folder(config, own, peer, offer_id))
+            posted = api.call_args.args[-1]
+            self.assertEqual(posted["id"], offer_id)
+            self.assertEqual(posted["path"], str(dedicated))
+            self.assertEqual(posted["devices"], [{"deviceID": own}, {"deviceID": peer}])
+            self.assertEqual(posted["type"], "sendreceive")
+            api.reset_mock()
+            api.return_value = [{"id": "work", "path": str(dedicated)}]
+            self.assertFalse(sync.share_folder(config, own, peer))
+            self.assertEqual(api.call_count, 1)
+            api.return_value = []
+            dedicated.mkdir()
+            (dedicated / "private.txt").write_text("do not share")
+            with self.assertRaises(ValueError):
+                sync.share_folder(config, own, peer)
+
     def test_loaded_ui_version_matches_manifest(self):
         panel = (sync.ROOT / "Panel.qml").read_text()
         self.assertIn(f'readonly property string pluginVersion: "{sync.installed()}"', panel)
@@ -160,6 +218,7 @@ class PairTest(unittest.TestCase):
         (dest / "manifest.json").write_text('{"version":"1.2.3"}')
         with patch.object(sync, "ROOT", source):
             sync.publish_local()
+        connection.write_atomic(self.base / "omarchy-mesh-public/sync-enabled", "enabled")
         with patch.object(sync, "ROOT", dest), patch.object(connection, "BASE", self.base):
             self.assertEqual(sync.available(), "")
             pin = sync.update_info()["signer"]

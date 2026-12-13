@@ -86,6 +86,47 @@ class NetworkTest(unittest.TestCase):
         self.assertEqual([item.args for item in self.run_tool.call_args_list], [
             ("systemctl", "--user", "start", "syncthing.service"), ("syncthing", "browser")])
 
+    def test_mesh_pairs_new_syncthing_peer_without_replacing_an_existing_one(self):
+        own = "-".join(["AAAAAAA"] * 8)
+        peer = "-".join(["BBBBBBB"] * 8)
+        self.run_tool.return_value = peer
+        sync = mesh.reconciliation
+        with patch.object(sync, "syncthing_config"), patch.object(sync, "locked"), \
+             patch.object(sync, "syncthing_peers", return_value=(own, {})), \
+             patch.object(sync, "syncthing_request", return_value=[]) as api:
+            self.assertEqual(mesh.dispatch("pairSyncPeer"), "syncPeerAdded")
+            self.assertEqual(api.call_args.args[1:],
+                             ("POST", "/rest/config/devices", {"deviceID": peer, "addresses": ["dynamic"]}))
+            api.reset_mock()
+            api.side_effect = [{}, [{"deviceID": peer}], {}]
+            self.assertEqual(mesh.dispatch("pairSyncPeer"), "syncPeerAdded")
+            self.assertEqual(api.call_count, 2)
+            self.run_tool.return_value = own
+            self.assertEqual(mesh.dispatch("pairSyncPeer"), "invalidSyncId")
+
+    def test_pairing_suggests_a_pending_device(self):
+        own = "-".join(["AAAAAAA"] * 8)
+        peer = "-".join(["BBBBBBB"] * 8)
+        self.run_tool.return_value = peer
+        sync = mesh.reconciliation
+        with patch.object(sync, "syncthing_config"), patch.object(sync, "locked"), \
+             patch.object(sync, "syncthing_peers", return_value=(own, {})), \
+             patch.object(sync, "syncthing_request", side_effect=[{peer: {"name": "Notebook"}}, [], None]) as api:
+            self.assertEqual(mesh.dispatch("pairSyncPeer"), "syncPeerAdded")
+            self.assertIn("--list", self.run_tool.call_args.args)
+            self.assertEqual(api.call_args.args[-1]["deviceID"], peer)
+
+    def test_accept_without_invite_never_creates_share(self):
+        sync = mesh.reconciliation
+        profile = {"ip": "192.168.1.25", "mode": "lan", "edge": "right"}
+        with patch.object(mesh, "active_profile", return_value=profile), \
+             patch.object(sync, "syncthing_config"), \
+             patch.object(sync, "syncthing_peers", return_value=("own", {"peer": "Notebook"})), \
+             patch.object(sync, "pending_folders", return_value={}), \
+             patch.object(sync, "share_folder") as share:
+            self.assertEqual(mesh.dispatch("acceptSync"), "syncNoInvite")
+            share.assert_not_called()
+
     def test_invalid_input(self):
         for address in ("127.0.0.1", "8.8.8.8", "100.64.2.1", "10.0.0.1\n[other]"):
             self.assertFalse(mesh.valid_ip("lan", address))

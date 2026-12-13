@@ -1,6 +1,4 @@
-# Omarchy Mesh 1.5.1
-
-[Leia em português](LEIA-ME.md)
+# Omarchy Mesh 1.5.5
 
 Share a mouse and keyboard across two computers. Send files, text and links to paired KDE Connect devices. The bar widget includes setup, screen positioning and a local color picker. English and Brazilian Portuguese are included.
 
@@ -39,9 +37,13 @@ The plugin runs without the original Mesh agent. If the agent is installed and c
 
 ## Optional screen synchronization
 
-On a new setup, use **Screens → Start and open Syncthing** on each PC, pair the devices in Syncthing and share a dedicated two-way folder called `~/MeshSync` only between computers you trust. Refresh the panel. The button starts the user service for this session. Configure Syncthing to start at login if desired. Without a shared folder, select opposite edges manually.
+1. Open **Screens → Mesh sync** on both computers. If this is the first pairing, use **Copy my ID**, then use **Add the other PC** to enter that ID on the opposite machine. On the first machine, use **Add the other PC** and confirm the detected pairing request. If Syncthing has not detected the request, enter the second PC’s ID manually.
+2. On one computer, choose **Send invitation** and select the other PC.
+3. On the receiving computer, choose **Accept invitation** and select the sender. If the list is empty, wait a few seconds and check again.
 
-Mesh uses `OMARCHY_MESH_SHARED` from the shell environment first, then `~/MeshSync` with its Syncthing marker, then an existing Syncthing folder at `~/Work` for compatibility. Anyone with write access to the selected folder can influence screen positions. Use a dedicated folder when other people have access to Work.
+Mesh creates the dedicated `~/MeshSync` folder on both computers and enables syncing. This flow uses the Syncthing HTTP API on loopback and starts the Syncthing user service as needed. You can also share the dedicated folder manually in Syncthing and enable it in Mesh. Without sync, choose opposite screen edges manually.
+
+Mesh uses the dedicated `~/MeshSync` folder. Version 1.5.2 starts with sync turned off, including on systems that previously shared layouts through `~/Work`. Enable it separately on each device. Only share `~/MeshSync` with devices you trust to change screen positions. Use **Disable Mesh sync** to stop applying incoming changes. Existing records in Work can be left in place.
 
 Place the notebook above the desktop. The desktop uses the top edge and the notebook uses the bottom edge. **Screens aligned** means both computers recorded opposite edges for the same revision. This status can remain visible while a computer sleeps. A new edit waits for the other computer to confirm it.
 
@@ -53,7 +55,7 @@ A local inotify watcher picks up incoming files. On a change, Mesh requests a sc
 
 Install 1.5.0 manually on both machines to migrate from Ed25519 to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Git installations use Omarchy’s update command.
 
-For a local update, place the new source in `omarchy-mesh-public` inside the shared folder. Install it on the first PC. The installer signs the version and SHA-384 hashes of the runtime files with a dedicated ML-DSA-65 key. It saves the private key in the local Mesh configuration under `signing/device-ml-dsa-65.pem`. Keep that directory private. If you connected Syncthing after installation, announce the current version with the following command.
+For a local update, place the new source in `~/MeshSync/omarchy-mesh-public`. Install it on the first PC. The installer signs the version and SHA-384 hashes of the runtime files with a dedicated ML-DSA-65 key. It saves the private key in the local Mesh configuration under `signing/device-ml-dsa-65.pem`. Keep that directory private. If you connected Syncthing after installation, announce the current version with the following command.
 
 ```sh
 python3 -B ~/.config/omarchy/plugins/bsantos.mesh/mesh.py announce

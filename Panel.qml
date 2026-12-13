@@ -17,7 +17,7 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.5.1"
+  readonly property string pluginVersion: "1.5.5"
 
   function request(action, target) {
     if (worker.running) return
@@ -78,7 +78,7 @@ Panel {
         }
         else if (result !== "cancel") {
           root.notice = result
-          if (result === "layoutError") Qt.callLater(root.request, "status")
+          if (result === "layoutError" || result === "syncInviteSent") Qt.callLater(root.request, "status")
         }
       } catch (error) {
         root.notice = "failed"

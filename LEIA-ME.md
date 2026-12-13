@@ -1,6 +1,4 @@
-# Omarchy Mesh 1.5.1
-
-[Read in English](README.md)
+# Omarchy Mesh 1.5.5
 
 No PC e no notebook, extraia o pacote e abra um terminal dentro da pasta extraída.
 
@@ -17,7 +15,13 @@ O instalador pode pedir sua senha para instalar programas. Se instalou o plugin 
 
 Abra o Lan Mouse nos dois computadores, confira as impressões digitais, autorize o par, salve e feche o aplicativo. Ligue o KVM no painel. Para compartilhar arquivos e textos, pareie os dispositivos no KDE Connect. Evite copiar senhas com a sincronização de texto ligada.
 
-Em **Telas**, arraste os monitores. Para sincronizar as posições, use o Syncthing nos dois computadores e compartilhe a pasta dedicada `~/MeshSync` só entre dispositivos confiáveis. Se você já usa `~/Work` com o Syncthing, o Mesh mantém essa opção quando a pasta dedicada não existe. Sem uma pasta compartilhada, configure as bordas opostas manualmente.
+## Sincronizar as posições das telas
+
+1. Nos dois PCs, abra **Telas → Sincronização do Mesh**. Se ainda não estiverem pareados, use **Copiar meu ID** em um PC e **Adicionar outro PC** no outro. No primeiro, abra **Adicionar outro PC** para confirmar o pedido detectado. Se ainda não aparecer, informe o ID do segundo PC.
+2. Em um dos computadores, clique em **Enviar convite** e escolha o outro PC.
+3. No computador que recebeu, clique em **Aceitar convite**. Se ainda não apareceu, espere alguns segundos e tente novamente.
+
+O Mesh cria `~/MeshSync` nos dois lados e ativa a sincronização. Você pode deixar os registros antigos em `~/Work` onde estão. Sem sincronização, configure as bordas opostas manualmente.
 
 Escolha uma das seis cores em **Telas**, abra a paleta para personalizar ou clique em **Tema** para seguir o Omarchy. A preferência fica neste computador.
 

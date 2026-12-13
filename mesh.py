@@ -1,4 +1,5 @@
 """On-demand bridge between the Omarchy widget and local desktop tools."""
+import http.client
 import json
 import os
 import re
@@ -344,6 +345,107 @@ def share(action, target):
     return "sent"
 
 
+def pair_syncthing(action):
+    pt = (os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")).startswith("pt")
+    try:
+        run("systemctl", "--user", "start", "syncthing.service")
+        config = reconciliation.syncthing_config()
+        own_id, _ = reconciliation.syncthing_peers(config)
+        if action == "copySyncId":
+            subprocess.run(["wl-copy"], input=own_id, text=True, check=True, timeout=5)
+            label = "ID deste PC copiado" if pt else "This PC’s ID copied"
+            run("zenity", "--info", "--no-markup", "--title=Omarchy Mesh",
+                "--text=" + label + "\n\n" + own_id, timeout=None)
+            return "syncIdCopied"
+        pending = reconciliation.syncthing_request(config, "GET", "/rest/cluster/pending/devices")
+        candidates = {}
+        if isinstance(pending, dict):
+            for identifier, info in pending.items():
+                if not reconciliation.device_id(identifier) or identifier == own_id or not isinstance(info, dict):
+                    continue
+                name = re.sub(r"[^\w .()@-]", "", str(info.get("name") or ""))[:64].lstrip(" -")
+                candidates[identifier] = name or identifier
+                if len(candidates) == 128:
+                    break
+        if candidates:
+            prompt = ("Selecione só o computador cujo ID você reconhece." if pt
+                      else "Select the computer only if you recognize its ID.")
+            manual = "Digitar ID manualmente" if pt else "Enter ID manually"
+            choices = [value for item in candidates.items() for value in item]
+            selected = run("zenity", "--list", "--title=Omarchy Mesh", "--text=" + prompt,
+                           "--column=ID", "--column=Device", "--print-column=1", "--width=720",
+                           "--", "manual", manual, *choices, timeout=None).strip()
+            if selected != "manual" and selected not in candidates:
+                return "cancel"
+        else:
+            selected = "manual"
+        if selected == "manual":
+            prompt = ("Cole o ID do outro computador copiado no Mesh." if pt
+                      else "Paste the other computer’s ID copied in Mesh.")
+            entered = run("zenity", "--entry", "--title=Omarchy Mesh", "--text=" + prompt, timeout=None).strip().upper()
+        else:
+            entered = selected
+        if not reconciliation.device_id(entered) or entered == own_id:
+            return "invalidSyncId"
+        with reconciliation.locked():
+            devices = reconciliation.syncthing_request(config, "GET", "/rest/config/devices")
+            if not isinstance(devices, list):
+                return "syncSetupUnavailable"
+            if not any(isinstance(device, dict) and device.get("deviceID") == entered for device in devices):
+                reconciliation.syncthing_request(config, "POST", "/rest/config/devices",
+                                                {"deviceID": entered, "addresses": ["dynamic"]})
+        return "syncPeerAdded"
+    except subprocess.CalledProcessError as error:
+        if error.cmd and error.cmd[0] == "zenity" and error.returncode == 1:
+            return "cancel"
+        return "syncSetupUnavailable"
+    except (OSError, ValueError, AttributeError, http.client.HTTPException, subprocess.SubprocessError):
+        return "syncSetupUnavailable"
+
+
+def setup_sync(accept=False):
+    pt = (os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")).startswith("pt")
+    try:
+        run("systemctl", "--user", "start", "syncthing.service")
+        config = reconciliation.syncthing_config()
+        own_id, peers = reconciliation.syncthing_peers(config)
+        offers = reconciliation.pending_folders(config, peers) if accept and peers else {}
+    except (OSError, ValueError, AttributeError, http.client.HTTPException, subprocess.SubprocessError):
+        return "syncSetupUnavailable"
+    if not peers:
+        return "syncNoPeer"
+    if accept and not offers:
+        return "syncNoInvite"
+    if accept:
+        prompt = ("Escolha um convite para aceitar e usar ~/MeshSync." if pt
+                  else "Choose an invitation to accept and use ~/MeshSync.")
+        choices = {key: peers[peer] for key, (_, peer) in offers.items()}
+    else:
+        prompt = ("Compartilhe ~/MeshSync só com o PC selecionado." if pt
+                  else "Share ~/MeshSync only with the selected computer.")
+        choices = peers
+    try:
+        selected = run("zenity", "--list", "--title=Omarchy Mesh", "--text=" + prompt,
+                       "--column=ID", "--column=Device", "--hide-column=1", "--print-column=1",
+                       "--width=460", "--", *(value for item in choices.items() for value in item),
+                       timeout=None).strip()
+    except subprocess.CalledProcessError:
+        return "cancel"
+    if selected not in choices:
+        return "cancel"
+    invitation, peer = offers.get(selected, (None, selected))
+    try:
+        with reconciliation.locked():
+            if invitation and (invitation, peer) != reconciliation.pending_folders(config, peers).get(selected):
+                return "syncSetupUnavailable"
+            if not reconciliation.share_folder(config, own_id, peer, invitation):
+                return "syncAlreadyShared"
+            connection.write_atomic(reconciliation.sync_flag(), "enabled")
+        return "refresh" if invitation else "syncInviteSent"
+    except (OSError, ValueError, http.client.HTTPException):
+        return "syncSetupUnavailable"
+
+
 def dispatch(action, target=""):
     if action == "accent":
         return set_accent(target)
@@ -401,6 +503,8 @@ def dispatch(action, target=""):
                     state["releasePath"] = str(reconciliation.SHARED / "release.json")
                 except (OSError, ValueError, IndexError, KeyError, TypeError, subprocess.SubprocessError):
                     state["layout"] = "layoutError"
+            state["syncEnabled"] = reconciliation.sync_flag().is_file()
+            state["syncFolderReady"] = reconciliation.folder_ready()
             state.update(reconciliation.update_info())
             state["ip"] = data.get("ip", "")
             return state
@@ -414,6 +518,19 @@ def dispatch(action, target=""):
         else:
             flag.unlink(missing_ok=True)
         return "refresh"
+    if action in ("enableSync", "disableSync"):
+        with reconciliation.locked():
+            if action == "disableSync":
+                reconciliation.sync_flag().unlink(missing_ok=True)
+            elif not data or not reconciliation.folder_ready():
+                return "syncFolderMissing"
+            else:
+                connection.write_atomic(reconciliation.sync_flag(), "enabled")
+        return "refresh"
+    if action in ("copySyncId", "pairSyncPeer"):
+        return pair_syncthing(action)
+    if action in ("shareSync", "acceptSync"):
+        return setup_sync(accept=action == "acceptSync") if data else "chooseNetwork"
     if action == "syncSetup":
         run("systemctl", "--user", "start", "syncthing.service")
         run("syncthing", "browser")

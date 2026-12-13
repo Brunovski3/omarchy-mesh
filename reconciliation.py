@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import uuid
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode
 from contextlib import contextmanager
@@ -18,9 +19,7 @@ from pathlib import Path
 import connection
 
 ROOT = Path(__file__).resolve().parent
-DEDICATED = Path.home() / "MeshSync"
-WORK = Path(os.environ.get("OMARCHY_MESH_SHARED") or
-            (DEDICATED if (DEDICATED / ".stfolder").is_dir() else Path.home() / "Work"))
+WORK = Path.home() / "MeshSync"
 SHARED = WORK / ".omarchy-mesh-sync"
 OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 FILES = ("Panel.qml", "MeshPanel.qml", "LayoutEditor.qml", "Service.qml", "mesh.py",
@@ -47,8 +46,17 @@ def installed():
     return read(ROOT / "manifest.json").get("version", "")
 
 
+def sync_flag():
+    return connection.BASE / "omarchy-mesh-public" / "sync-enabled"
+
+
+def folder_ready():
+    return (not WORK.is_symlink() and not SHARED.is_symlink()
+            and (WORK / ".stfolder").is_dir() and not (WORK / ".stfolder").is_symlink())
+
+
 def enabled():
-    return (WORK / ".stfolder").is_dir() or bool(os.environ.get("OMARCHY_MESH_SHARED"))
+    return sync_flag().is_file() and folder_ready()
 
 
 @contextmanager
@@ -77,6 +85,8 @@ def pair_files(data):
         raise ValueError("No distinct local address")
     key = hashlib.sha256(b"".join(ip.packed for ip in sorted((local, peer)))).hexdigest()[:24]
     folder = SHARED / key
+    if folder.is_symlink():
+        raise ValueError("Linked Mesh sync directory")
     paths = (folder / "a.json", folder / "b.json")
     return paths if local < peer else paths[::-1]
 
@@ -90,38 +100,137 @@ def record(path):
     return item
 
 
+def syncthing_config():
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    configs = (state / "syncthing/config.xml", connection.BASE / "syncthing/config.xml")
+    try:
+        config = next(p for p in configs if p.is_file())
+        return ET.parse(config).getroot()
+    except (StopIteration, ET.ParseError, OSError) as error:
+        raise ValueError("Syncthing configuration unavailable") from error
+
+
+def syncthing_request(config, method, path, payload=None):
+    gui = config.find("gui")
+    if gui is None or gui.get("enabled") == "false" or gui.get("tls") == "true":
+        raise ValueError("Local HTTP GUI unavailable")
+    key = gui.findtext("apikey")
+    address = re.fullmatch(r"127[.]0[.]0[.]1:([0-9]{1,5})", gui.findtext("address") or "")
+    if not key or not address or not 0 < int(address[1]) <= 65535:
+        raise ValueError("Local HTTP GUI unavailable")
+    headers = {"X-API-Key": key}
+    body = None
+    if payload is not None:
+        body = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    client = http.client.HTTPConnection("127.0.0.1", int(address[1]), timeout=2)
+    try:
+        if body is None:
+            client.request(method, path, headers=headers)
+        else:
+            client.request(method, path, body=body, headers=headers)
+        response = client.getresponse()
+        if not 200 <= response.status < 300:
+            raise ValueError("Syncthing request failed")
+        if method != "GET":
+            return None
+        raw = response.read(262145)
+        if len(raw) > 262144:
+            raise ValueError("Syncthing response too large")
+        return json.loads(raw)
+    finally:
+        client.close()
+
+
 def scan_file(path):
     """Hint only the changed Mesh file to a local Syncthing. Its watcher is the fallback."""
     if path.name not in ("a.json", "b.json", "release.json") or not path.is_relative_to(SHARED):
         return False
-    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    configs = (state / "syncthing/config.xml", connection.BASE / "syncthing/config.xml")
     try:
-        config = next((p for p in configs if p.is_file()), None)
-        if not config:
-            return False
-        root = ET.parse(config).getroot()
-        folder = next((f for f in root.findall("folder") if f.get("path")
+        config = syncthing_config()
+        folder = next((f for f in config.findall("folder") if f.get("path")
                        and Path(f.get("path")).expanduser().resolve() == WORK.resolve()), None)
         if (folder is None or not folder.get("id", "").strip() or folder.findtext("paused") == "true"
                 or folder.get("type") != "sendreceive"):
             return False
-        gui = root.find("gui")
-        if gui is None or gui.get("enabled") == "false" or gui.get("tls") == "true":
-            return False
-        key = gui.findtext("apikey")
-        address = re.fullmatch(r"127[.]0[.]0[.]1:([0-9]{1,5})", gui.findtext("address") or "")
-        if not key or not address or not 0 < int(address[1]) <= 65535:
-            return False
         query = urlencode({"folder": folder.get("id"), "sub": str(path.relative_to(WORK))})
-        client = http.client.HTTPConnection("127.0.0.1", int(address[1]), timeout=1)
-        try:
-            client.request("POST", "/rest/db/scan?" + query, headers={"X-API-Key": key})
-            return client.getresponse().status == 200
-        finally:
-            client.close()
-    except (ET.ParseError, OSError, ValueError, http.client.HTTPException):
+        syncthing_request(config, "POST", "/rest/db/scan?" + query)
+        return True
+    except (OSError, ValueError, http.client.HTTPException):
         return False
+
+
+def device_id(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[A-Z2-7]{7}(?:-[A-Z2-7]{7}){7}", value))
+
+
+def syncthing_peers(config):
+    status = syncthing_request(config, "GET", "/rest/system/status")
+    own_id = status.get("myID")
+    if not device_id(own_id):
+        raise ValueError("Unknown local Syncthing ID")
+    peers = {}
+    for device in config.findall("device"):
+        identifier = device.get("id")
+        if not device_id(identifier) or identifier == own_id or device.findtext("paused") == "true":
+            continue
+        name = re.sub(r"[^\w .()@-]", "", device.get("name") or "")[:64].lstrip(" -")
+        peers[identifier] = name or identifier
+        if len(peers) == 128:
+            break
+    return own_id, peers
+
+
+def pending_folders(config, peers):
+    pending = syncthing_request(config, "GET", "/rest/cluster/pending/folders")
+    if not isinstance(pending, dict):
+        return {}
+    result = {}
+    for identifier, record in pending.items():
+        if not re.fullmatch(r"omarchy-mesh-[a-f0-9]{16}", identifier) or not isinstance(record, dict):
+            continue
+        offers = record.get("offeredBy")
+        if not isinstance(offers, dict):
+            continue
+        for peer_id, offer in offers.items():
+            if (peer_id in peers and isinstance(offer, dict) and offer.get("label") == "MeshSync"
+                    and not offer.get("receiveEncrypted") and not offer.get("remoteEncrypted")):
+                result[identifier + ":" + peer_id] = (identifier, peer_id)
+                if len(result) == 128:
+                    return result
+    return result
+
+
+def share_folder(config, own_id, peer_id, invitation=None):
+    if not device_id(own_id) or not device_id(peer_id) or own_id == peer_id:
+        raise ValueError("Invalid Syncthing devices")
+    if WORK.is_symlink() or SHARED.is_symlink():
+        raise ValueError("Linked sync directory")
+    folders = syncthing_request(config, "GET", "/rest/config/folders")
+    if not isinstance(folders, list):
+        raise ValueError("Invalid Syncthing folders")
+    if invitation and any(isinstance(f, dict) and f.get("id") == invitation for f in folders):
+        return False
+    if any(Path(f["path"]).expanduser().resolve() == WORK.resolve()
+           for f in folders if isinstance(f, dict) and isinstance(f.get("path"), str) and f["path"]):
+        return False
+    if WORK.exists() and (not WORK.is_dir() or any(WORK.iterdir())):
+        raise ValueError("MeshSync already contains files")
+    if invitation is not None and not re.fullmatch(r"omarchy-mesh-[a-f0-9]{16}", invitation):
+        raise ValueError("Invalid MeshSync invitation")
+    folder = {
+        "id": invitation or "omarchy-mesh-" + uuid.uuid4().hex[:16],
+        "label": "MeshSync",
+        "path": str(WORK),
+        "filesystemType": "basic",
+        "type": "sendreceive",
+        "devices": [{"deviceID": own_id}, {"deviceID": peer_id}],
+        "fsWatcherEnabled": True,
+        "rescanIntervalS": 3600,
+        "markerName": ".stfolder",
+    }
+    syncthing_request(config, "POST", "/rest/config/folders", folder)
+    return True
 
 
 def write_shared(path, item):

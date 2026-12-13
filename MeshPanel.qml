@@ -20,6 +20,9 @@ Column {
   readonly property color signalColor: !measured ? Qt.alpha(ink, 0.5) : grade === "good" ? tint : grade === "fair" ? Commons.Color.warning : Commons.Color.urgent
   property bool kdeExpanded: false
   property var alignment: ({})
+  readonly property bool syncNotice: ["syncFolderMissing", "syncInviteSent", "syncSetupUnavailable", "syncNoPeer", "syncAlreadyShared", "syncHelp", "syncPeerAdded", "syncIdCopied", "invalidSyncId", "syncNoInvite"].includes(notice)
+  readonly property string syncStatus: typeof alignment.syncEnabled !== "boolean" ? "meshSyncChecking"
+      : !alignment.syncEnabled ? "meshSyncOff" : alignment.layout === "unlinked" ? "meshSyncPaused" : "meshSyncOn"
   readonly property var arrows: ({left:"←", right:"→", top:"↑", bottom:"↓"})
   readonly property var reverse: ({left:"right", right:"left", top:"bottom", bottom:"top"})
   property var quality: ({})
@@ -411,7 +414,7 @@ Column {
       width: parent.width
       wrapMode: Text.Wrap
       font.pixelSize: Style.font.caption
-      text: panel.strings.t(panel.notice && !panel.guide ? panel.notice : "dragHint")
+      text: panel.strings.t(panel.notice && !panel.syncNotice && !panel.guide ? panel.notice : "dragHint")
       color: panel.notice ? panel.tint : Qt.alpha(panel.ink, 0.68)
     }
     Label {
@@ -466,18 +469,57 @@ Column {
     }
     Column {
       width: parent.width
-      visible: panel.alignment.layout === "unlinked"
-      spacing: Style.space(5)
+      spacing: Style.space(6)
+      RowLayout {
+        width: parent.width
+        Label {
+          Layout.fillWidth: true
+          text: panel.strings.t("meshSync")
+          font.bold: true
+        }
+        Rectangle {
+          implicitWidth: statusLabel.implicitWidth + Style.space(16)
+          implicitHeight: statusLabel.implicitHeight + Style.space(8)
+          radius: Style.space(7)
+          readonly property color indicator: panel.syncStatus === "meshSyncOn" ? panel.tint
+              : panel.syncStatus === "meshSyncPaused" ? Commons.Color.warning : Qt.alpha(panel.ink, 0.75)
+          color: Qt.alpha(indicator, 0.12)
+          Label {
+            id: statusLabel
+            anchors.centerIn: parent
+            text: panel.strings.t(panel.syncStatus)
+            color: parent.indicator
+            font.pixelSize: Style.font.caption
+            font.bold: true
+          }
+        }
+      }
       Label {
         width: parent.width
         wrapMode: Text.Wrap
         font.pixelSize: Style.font.caption
         color: Qt.alpha(panel.ink, 0.72)
-        text: panel.strings.t("syncHelp")
+        visible: panel.syncStatus !== "meshSyncChecking"
+        text: panel.strings.t(panel.syncNotice ? panel.notice
+            : panel.syncStatus === "meshSyncPaused" ? "syncFolderMissing"
+            : panel.alignment.syncEnabled ? "syncOnHelp"
+            : panel.alignment.syncFolderReady ? "syncConfirmHelp" : "syncShareHelp")
       }
       RowLayout {
         width: parent.width
-        Action { action: "syncSetup" }
+        visible: panel.syncStatus !== "meshSyncChecking"
+        Action { action: "shareSync"; visible: !panel.alignment.syncFolderReady && !panel.alignment.syncEnabled }
+        Action { action: "acceptSync"; visible: !panel.alignment.syncFolderReady && !panel.alignment.syncEnabled }
+        Action {
+          action: panel.alignment.syncEnabled ? "disableSync" : "enableSync"
+          visible: panel.alignment.syncFolderReady === true || panel.alignment.syncEnabled === true
+        }
+      }
+      RowLayout {
+        width: parent.width
+        visible: panel.syncStatus !== "meshSyncChecking" && !panel.alignment.syncFolderReady
+        Action { action: "copySyncId" }
+        Action { action: "pairSyncPeer" }
       }
     }
   }
