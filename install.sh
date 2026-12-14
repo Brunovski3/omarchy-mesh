@@ -88,7 +88,11 @@ if (( ! prepare )); then
   fi
 fi
 if [[ $mode != keep ]]; then
-  result=$(python3 -B "$dest/mesh.py" "$mode")
+  runtime="$dest"
+  if (( prepare )); then
+    runtime="$source_dir"
+  fi
+  result=$(python3 -B "$runtime/mesh.py" "$mode")
   if [[ $result != '"refresh"' ]]; then
     say "Conclua a conexão na aba Telas." "Finish connecting under Screens."
     echo "$result"

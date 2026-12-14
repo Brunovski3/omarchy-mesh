@@ -72,3 +72,10 @@ class InstallerTest(unittest.TestCase):
         self.install("--prepare", "lan")
         self.assertTrue((self.dest/".git").is_dir())
         self.assertEqual(self.profile()["mode"], "lan")
+
+    def test_catalog_setup_with_custom_xdg_config(self):
+        self.env["XDG_CONFIG_HOME"] = str(self.home / "custom-config")
+        self.install("--prepare", "lan")
+        profile = Path(self.env["XDG_CONFIG_HOME"]) / "omarchy-mesh-public/network.json"
+        self.assertEqual(json.loads(profile.read_text())["mode"], "lan")
+        self.assertFalse(self.dest.exists())

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bsantos.mesh",
   "name": "Omarchy Mesh",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "author": "Brunovski3",
   "license": "MIT",
   "description": "Share input, arrange screens, monitor latency and sync clipboard content over LAN or Tailscale.",
@@ -18,7 +18,15 @@
     "category": "Network",
     "defaultSection": "right",
     "allowMultiple": false,
-    "defaults": {},
-    "schema": []
+    "defaults": { "autoUpdate": true },
+    "schema": [
+      {
+        "key": "autoUpdate",
+        "type": "boolean",
+        "label": "Automatic updates",
+        "description": "Check the official GitHub repository every six hours and apply updates through Omarchy.",
+        "defaultValue": true
+      }
+    ]
   }
 }

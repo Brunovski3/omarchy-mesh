@@ -1,4 +1,5 @@
 """On-demand bridge between the Omarchy widget and local desktop tools."""
+import fcntl
 import http.client
 import json
 import os
@@ -16,6 +17,9 @@ import connection
 import reconciliation
 
 UNIT = "omarchy-mesh-lan-mouse.service"
+PLUGIN_ID = "bsantos.mesh"
+CATALOG_ORIGIN = "https://github.com/Brunovski3/omarchy-mesh"
+UPDATE_INTERVAL = 6 * 60 * 60
 
 
 def run(*args, timeout=10):
@@ -292,11 +296,58 @@ def set_accent(value):
     return {"accent": accent()}
 
 
-def status():
+def claim_welcome():
+    try:
+        CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+        (CONFIG / "welcome-shown").touch(mode=0o600, exist_ok=False)
+        return True
+    except OSError:
+        return False
+
+
+def catalog_checkout():
+    root = reconciliation.ROOT
+    return (root == Path.home() / ".config/omarchy/plugins" / PLUGIN_ID
+            and (root / ".git").is_dir())
+
+
+def update_from_catalog():
+    if not catalog_checkout():
+        return "skipped"
+
+    CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (CONFIG / "catalog-update").open("a+") as state:
+        try:
+            fcntl.flock(state, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "skipped"
+        state.seek(0)
+        last = state.read().strip()
+        now = int(time.time())
+        if last.isdecimal() and 0 <= now - int(last) < UPDATE_INTERVAL:
+            return "skipped"
+
+        git = ("git", "-C", str(reconciliation.ROOT))
+        origin = run(*git, "remote", "get-url", "origin").strip()
+        if origin not in (CATALOG_ORIGIN, CATALOG_ORIGIN + ".git"):
+            return "skipped"
+        if kvm_state() not in ("inactive", "missing") or run(*git, "status", "--porcelain").strip():
+            return "skipped"
+
+        state.seek(0)
+        state.truncate()
+        state.write(str(now))
+        state.flush()
+        run("timeout", "--kill-after=5s", "120s", "omarchy", "plugin", "update", PLUGIN_ID, "--yes", timeout=None)
+        return "ok"
+
+
+def status(*, welcome=False):
     result = {"network": active_profile(), "agent": connection.agent_installed(),
               "reconnect": not (CONFIG / "reconnect-off").exists(), "kvm": kvm_state(), "peers": [], "kde": "missing"}
     result["accent"] = accent()
     result["hasTailscale"] = bool(shutil.which("tailscale"))
+    result["catalogCheckout"] = catalog_checkout()
     if not result["network"].get("legacy") and not (result["agent"] and not result["network"]):
         address = result["network"].get("ip", "")
         result["setup"] = not address or not (CONFIG / ("paired-" + address)).exists()
@@ -309,6 +360,8 @@ def status():
             result["kde"] = "ready"
         except subprocess.SubprocessError:
             result["kde"] = "unavailable"
+    if welcome and not result["network"] and not result["agent"] and claim_welcome():
+        result["welcome"] = True
     return result
 
 
@@ -450,7 +503,9 @@ def dispatch(action, target=""):
     if action == "accent":
         return set_accent(target)
     if action == "status":
-        return status()
+        return status(welcome=target == "welcome")
+    if action == "catalogUpdate":
+        return update_from_catalog()
     if action in ("lan", "tailscale"):
         try:
             return choose_profile(action)

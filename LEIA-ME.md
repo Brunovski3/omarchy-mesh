@@ -1,17 +1,19 @@
-# Omarchy Mesh 1.5.6
+# <img src="icon.png" width="32" height="32" alt=""> Omarchy Mesh 1.5.7
 
-No PC e no notebook, extraia o pacote e abra um terminal dentro da pasta extraída.
+Rode no PC e no notebook, dentro da sessão do Omarchy.
 
 ```sh
-bash install.sh
+omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-O instalador mantém uma conexão já configurada. Na primeira instalação, escolha uma das opções nos dois computadores.
+O Mesh abre o assistente ao ser habilitado pela primeira vez em um computador sem conexão configurada. Escolha a rede e clique em **Instalar e conectar** para instalar as dependências que faltam e selecionar o outro computador. Pra retomar depois, clique no ícone do Mesh na barra.
 
 - **Rede local** funciona quando os dois estão no mesmo Wi-Fi ou na mesma rede por cabo. Digite o IP mostrado no outro computador. Não precisa de conta.
 - **Tailscale** conecta computadores em redes diferentes. Entre na mesma rede privada nos dois e escolha a outra máquina.
 
-O instalador pode pedir sua senha para instalar programas. Se instalou o plugin pelo Git usando o Omarchy, abra **Telas → Instalar e conectar** e use o próprio Omarchy para atualizar.
+O Omarchy pode pedir sua senha para instalar programas. Se baixou o pacote de uma release, extraia e rode `bash install.sh` dentro da pasta.
+
+A partir da 1.5.7, o Mesh instalado pelo catálogo busca e aplica atualizações do GitHub a cada seis horas pelo Omarchy. O painel precisa estar fechado e o compartilhamento de mouse e teclado inativo. Quem já tem uma versão anterior roda `omarchy plugin update bsantos.mesh` uma vez. Pra desligar as atualizações automáticas, rode `omarchy bar set bsantos.mesh autoUpdate false --json`.
 
 Abra o Lan Mouse nos dois computadores, confira as impressões digitais, autorize o par, salve e feche o aplicativo. Ligue o KVM no painel. Para compartilhar arquivos e textos, pareie os dispositivos no KDE Connect. Evite copiar senhas com a sincronização de texto ligada.
 

@@ -17,12 +17,12 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.5.6"
+  readonly property string pluginVersion: "1.5.7"
 
   function request(action, target) {
     if (worker.running) return
     if (action !== "status") notice = ""
-    if ((action === "lan" || action === "tailscale") && sharing) {
+    if ((action === "lan" || action === "tailscale" || action === "prepare") && sharing) {
       notice = "stopFirst"
       return
     }
@@ -41,7 +41,9 @@ Panel {
     worker.running = true
   }
 
-  Component.onCompleted: request("status")
+  Component.onCompleted: Qt.callLater(function() {
+    root.request("status", root.bar && ipc.enabled && !root.opened ? "welcome" : "")
+  })
   Connections {
     target: mesh
     function onKvmActiveChanged() { Qt.callLater(root.request, "status") }
@@ -50,6 +52,16 @@ Panel {
     interval: 5500
     running: root.opened && root.notice !== ""
     onTriggered: root.notice = ""
+  }
+  Timer {
+    interval: 15 * 60 * 1000
+    repeat: true
+    running: root.bar !== null && ipc.enabled && root.snapshot.catalogCheckout === true
+             && root.setting("autoUpdate", true) === true
+    onTriggered: {
+      if (root.opened || root.sharing || worker.running || mesh.busy || reconciler.running) return
+      Quickshell.execDetached(["python3", "-B", root.scriptPath, "catalogUpdate"])
+    }
   }
   Commons.Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }
 
@@ -73,6 +85,7 @@ Panel {
           if (root.recipientId && !result.peers.some(peer => peer.id === root.recipientId)) root.recipientId = ""
           if (root.snapshot.network?.ip !== result.network?.ip) root.alignment = ({})
           root.snapshot = result
+          if (result.welcome === true && !root.opened) Qt.callLater(root.open)
           root.measure()
           Qt.callLater(root.syncLayout)
         }
