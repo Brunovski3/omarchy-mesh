@@ -1,10 +1,10 @@
 # <img src="icon.png" width="36" height="36" alt=""> Omarchy Mesh
 
-Use one mouse and keyboard across two computers. Move the pointer past the edge of your desktop to type on your laptop. Send a file, share a link or sync copied text from the Omarchy bar.
+Share a mouse, keyboard and clipboard between two computers. Move the pointer from your desktop to your laptop, paste what you just copied or send a file or link from the Omarchy bar.
 
 [Watch the 24-second demo](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4) · [Omarchy Marketplace](https://plugins.omarchy.org/plugin.html?id=bsantos.mesh) · [Português do Brasil](LEIA-ME.md)
 
-[![Omarchy Mesh demo with sample devices. A desktop and laptop share a keyboard and mouse.](docs/intro.gif)](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4)
+[![Omarchy Mesh demo with sample devices. A desktop and laptop share a mouse, keyboard and clipboard.](docs/intro.gif)](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4)
 
 ## Connect two computers
 

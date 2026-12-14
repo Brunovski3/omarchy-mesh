@@ -1,6 +1,6 @@
 # <img src="icon.png" width="36" height="36" alt=""> Omarchy Mesh
 
-Use o mesmo mouse e teclado no PC e no notebook. Passe o cursor pela borda da tela pra digitar no outro computador. Pela barra do Omarchy, você também pode enviar arquivos e links ou sincronizar o texto copiado.
+Use o mesmo mouse, teclado e área de transferência no PC e no notebook. Passe o cursor de uma tela pra outra, cole o que acabou de copiar ou envie um arquivo ou link pela barra do Omarchy.
 
 [Ver demonstração de 24 segundos em inglês](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4) · [Marketplace do Omarchy](https://plugins.omarchy.org/plugin.html?id=bsantos.mesh) · [English](README.md)
 
