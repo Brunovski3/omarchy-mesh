@@ -1,18 +1,22 @@
-# Omarchy Mesh 1.5.6
+# <img src="icon.png" width="32" height="32" alt=""> Omarchy Mesh 1.5.7
 
 Share a mouse and keyboard across two computers. Send files, text and links to paired KDE Connect devices. The bar widget includes setup, screen positioning and a local color picker. English and Brazilian Portuguese are included.
 
-![First run, overview and screen placement in Portuguese with sample devices](preview.png)
+![First-run setup, device overview and screen placement with sample devices](preview.png)
 
 ## Install on both computers
 
-Use a graphical Omarchy session with the Quickshell bar. From a trusted copy of the extracted release, run as your regular user.
+In your Omarchy session, run:
 
 ```sh
-bash install.sh
+omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-For an existing Git installation through Omarchy, enable the widget and open **Screens → Install and connect** instead. Use `omarchy plugin update bsantos.mesh` for Git updates. The local installer leaves Git checkouts and symbolic links in place.
+Mesh opens its setup guide the first time it is enabled on an unconfigured computer. Choose a network and select **Install and connect** to install missing dependencies and pick the other computer. To resume later, click the Mesh icon in the bar.
+
+Starting with 1.5.7, enabled catalog installations check the official GitHub repository every six hours and apply updates with Omarchy. Mesh waits for the panel to close and input sharing to stop. Automatic updates skip checkouts with local changes. To turn them off, run `omarchy bar set bsantos.mesh autoUpdate false --json`. Use `omarchy plugin update bsantos.mesh` to update immediately or to bring a pre-1.5.7 Git installation onto this version.
+
+If you downloaded a release archive, extract it and run `bash install.sh` as your regular user. This installer leaves Git checkouts and symbolic links in place.
 
 Choose the same connection type on both computers.
 
@@ -55,7 +59,7 @@ A local inotify watcher picks up incoming files. On a change, Mesh requests a sc
 
 ## Signed local updates
 
-Install 1.5.0 manually on both machines to migrate from Ed25519 to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Git installations use Omarchy’s update command.
+Install 1.5.0 manually on both machines to migrate from Ed25519 to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Installations from a release archive use these signed updates.
 
 For a local update, place the new source in `~/MeshSync/omarchy-mesh-public`. Install it on the first PC. The installer signs the version and SHA-384 hashes of the runtime files with a dedicated ML-DSA-65 key. It saves the private key in the local Mesh configuration under `signing/device-ml-dsa-65.pem`. Keep that directory private. If you connected Syncthing after installation, announce the current version with the following command.
 

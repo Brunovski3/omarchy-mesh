@@ -18,6 +18,52 @@ class NetworkTest(unittest.TestCase):
         self.local = self.enterContext(patch.object(mesh, "local_addresses", return_value=[]))
         self.run_tool = self.enterContext(patch.object(mesh, "run"))
 
+    def test_welcome_only_opens_once_on_explicit_startup_check(self):
+        with patch.object(mesh, "active_profile", return_value={}), \
+             patch.object(mesh.connection, "agent_installed", return_value=False):
+            self.assertNotIn("welcome", mesh.dispatch("status"))
+            self.assertTrue(mesh.dispatch("status", "welcome")["welcome"])
+            self.assertNotIn("welcome", mesh.dispatch("status", "welcome"))
+
+    def test_welcome_skips_configured_profiles_and_legacy_agent(self):
+        for profile, agent in (({"ip": "192.168.1.25"}, False), ({}, True)):
+            with self.subTest(profile=profile, agent=agent), \
+                 patch.object(mesh, "active_profile", return_value=profile), \
+                 patch.object(mesh.connection, "agent_installed", return_value=agent):
+                self.assertNotIn("welcome", mesh.dispatch("status", "welcome"))
+                self.assertFalse((mesh.CONFIG / "welcome-shown").exists())
+
+    def test_catalog_update_uses_omarchy_and_throttles_restarts(self):
+        self.run_tool.side_effect = [mesh.CATALOG_ORIGIN + ".git\n", "", ""]
+        with patch.object(mesh, "catalog_checkout", return_value=True):
+            self.assertEqual(mesh.dispatch("catalogUpdate"), "ok")
+            self.run_tool.assert_called_with(
+                "timeout", "--kill-after=5s", "120s", "omarchy", "plugin", "update",
+                "bsantos.mesh", "--yes", timeout=None,
+            )
+            self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
+            self.assertEqual(self.run_tool.call_count, 3)
+
+    def test_catalog_update_skips_local_installs(self):
+        with patch.object(mesh, "catalog_checkout", return_value=False):
+            self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
+        self.run_tool.assert_not_called()
+
+    def test_catalog_update_skips_forks_dirty_checkouts_and_active_input_sharing(self):
+        for origin, git_status, kvm in (
+            ("https://github.com/example/omarchy-mesh", "", "inactive"),
+            (mesh.CATALOG_ORIGIN, " M Panel.qml", "inactive"),
+            (mesh.CATALOG_ORIGIN, "", "active"),
+        ):
+            with self.subTest(origin=origin, git_status=git_status, kvm=kvm), \
+                 patch.object(mesh, "catalog_checkout", return_value=True), \
+                 patch.object(mesh, "kvm_state", return_value=kvm):
+                self.run_tool.reset_mock()
+                self.run_tool.side_effect = [origin, git_status]
+                self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
+                self.assertLessEqual(self.run_tool.call_count, 2)
+                self.assertFalse((mesh.CONFIG / "catalog-update").read_text())
+
     def test_guide_is_per_peer(self):
         with patch.object(mesh.connection, "agent_installed", return_value=False), \
              patch.object(mesh.shutil, "which", return_value=None):
