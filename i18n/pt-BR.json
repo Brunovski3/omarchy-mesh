@@ -121,6 +121,6 @@
   "invalidSyncId": "ID inválido. Cole o ID copiado no outro computador.",
   "acceptSync": "Aceitar convite",
   "syncNoInvite": "Ainda não chegou um convite. Envie pelo outro PC, espere alguns segundos e tente novamente.",
-  "syncTransferHelp": "Desativar no Mesh interrompe a aplicação de posições e a busca de atualizações. O Syncthing ainda pode transferir arquivos de ~/MeshSync. Para interromper as transferências, pause ou remova a pasta MeshSync no Syncthing.",
+  "syncTransferHelp": "Desativar a sincronização no Mesh interrompe os ajustes de tela e a busca de pacotes assinados nessa pasta. As atualizações pelo GitHub têm uma opção própria. O Syncthing ainda pode transferir arquivos de ~/MeshSync. Para interromper as transferências, pause ou remova a pasta MeshSync no Syncthing.",
   "openSyncManager": "Gerenciar pasta no Syncthing"
 }

@@ -5,7 +5,7 @@
   "version": "1.5.7",
   "author": "Brunovski3",
   "license": "MIT",
-  "description": "Share input, arrange screens, monitor latency and sync clipboard content over LAN or Tailscale.",
+  "description": "Share one mouse and keyboard across two computers over LAN or Tailscale. Arrange screens, sync text and send files from the Omarchy bar.",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Omarchy Mesh",
-    "description": "Control Lan Mouse and share with paired devices.",
+    "description": "Share a keyboard and mouse, move screens and send files to paired devices.",
     "category": "Network",
     "defaultSection": "right",
     "allowMultiple": false,

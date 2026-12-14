@@ -1,43 +1,51 @@
-# <img src="icon.png" width="32" height="32" alt=""> Omarchy Mesh 1.5.7
+# <img src="icon.png" width="36" height="36" alt=""> Omarchy Mesh
 
-Share a mouse and keyboard across two computers. Send files, text and links to paired KDE Connect devices. The bar widget includes setup, screen positioning and a local color picker. English and Brazilian Portuguese are included.
+Use one mouse and keyboard across two computers. Move the pointer past the edge of your desktop to type on your laptop. Send a file, share a link or sync copied text from the Omarchy bar.
 
-![First-run setup, device overview and screen placement with sample devices](preview.png)
+[Watch the 24-second demo](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4) · [Omarchy Marketplace](https://plugins.omarchy.org/plugin.html?id=bsantos.mesh) · [Português do Brasil](LEIA-ME.md)
 
-## Install on both computers
+[![Omarchy Mesh demo with sample devices. A desktop and laptop share a keyboard and mouse.](docs/intro.gif)](https://github.com/Brunovski3/omarchy-mesh/raw/refs/heads/main/docs/mesh-demo.mp4)
 
-In your Omarchy session, run:
+## Connect two computers
+
+Run this in a graphical Omarchy session **on both computers**.
 
 ```sh
 omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-Mesh opens its setup guide the first time it is enabled on an unconfigured computer. Choose a network and select **Install and connect** to install missing dependencies and pick the other computer. To resume later, click the Mesh icon in the bar.
+1. Choose a spot on the bar. On a fresh installation, Mesh opens the setup guide. If you already have a profile, click the Mesh icon to open it.
+2. Choose the same connection on both computers, then click **Install and connect**. Omarchy may ask for your password to install missing packages.
+   - **Local network** works over Wi-Fi or Ethernet. Enter the other computer’s private IPv4 address, shown in its setup dialog.
+   - **Tailscale** connects computers on different networks. Sign in to the same tailnet on both and pick the other computer.
+3. Pick the edge that leads to the other screen. For a laptop on your right, choose **Right** on the desktop and **Left** on the laptop.
+4. Open **Lan Mouse** on both computers. Compare fingerprints, authorize the other computer, save and close both standalone apps. Turn on the switch in the Mesh header.
 
-Starting with 1.5.7, enabled catalog installations check the official GitHub repository every six hours and apply updates with Omarchy. Mesh waits for the panel to close and input sharing to stop. Automatic updates skip checkouts with local changes. To turn them off, run `omarchy bar set bsantos.mesh autoUpdate false --json`. Use `omarchy plugin update bsantos.mesh` to update immediately or to bring a pre-1.5.7 Git installation onto this version.
+Move the pointer across the edge and type in an editor on the other computer. Move back through the opposite edge to return.
 
-If you downloaded a release archive, extract it and run `bash install.sh` as your regular user. This installer leaves Git checkouts and symbolic links in place.
+![Setup, Overview and Screens tabs with sample devices](docs/screenshots.png)
 
-Choose the same connection type on both computers.
+## What you can do from the bar
 
-| Choice | When to use it | What happens |
-| --- | --- | --- |
-| Local network | Both computers are on the same home or office network | Enter the private IPv4 address shown on the other computer. No account needed. |
-| Tailscale | Computers on different networks, or an existing tailnet | Mesh installs Tailscale if missing, starts its service if needed and asks you to sign in if disconnected. Pick the other online computer. |
+- **Arrange screens.** Drag a screen in **Screens** or use the arrows. If Lan Mouse cannot identify the running client, pause sharing before moving it.
+- **Send files, links or text.** Pair devices in KDE Connect, select a recipient in **Overview** and choose a quick action. If discovery fails, try **Add this IP to KDE Connect**.
+- **Sync copied text.** Enable the clipboard plugin in KDE Connect on both devices, then turn on **Text sync**. Mesh excludes content marked as a password, but some apps leave secrets unmarked.
+- **Check the connection.** Open or refresh the panel to see latency. With reconnect enabled, Mesh checks the connection when the computer wakes up.
 
-The installer preserves existing profiles by default. You can also run `bash install.sh --lan`, `bash install.sh --tailscale` or `bash install.sh --keep`. Stop input sharing before switching networks. The installer may restart the Omarchy shell if it still displays an older widget.
+## Updates and dependencies
 
-Omarchy installs missing packages with your system authorization. The base list includes Python, jq, Lan Mouse, KDE Connect, KConfig, Zenity, wl-clipboard, iputils, iproute2, procps-ng, inotify-tools, D-Bus, OpenSSL 3.5 or later and Syncthing. Only the Tailscale option requests Tailscale. Syncthing is optional for using the keyboard and mouse. Choosing a network does not create a Syncthing share.
+Starting with 1.5.7, the enabled widget checks the official GitHub repository every six hours when the panel is closed and input sharing is idle. It applies updates through Omarchy and skips checkouts with local edits. To update an older Git installation or check immediately, run `omarchy plugin update bsantos.mesh`. To disable automatic Git updates, run `omarchy bar set bsantos.mesh autoUpdate false --json`.
 
-## First connection
+<details>
+<summary>Packages, manual installation and the optional Mesh agent</summary>
 
-1. Select the edge of this computer that leads to the other screen.
-2. Open Lan Mouse on both computers. Compare fingerprints directly and approve each device. Save and close the standalone apps before enabling the header switch. The setup guide can be reopened under **Screens**.
-3. For file and clipboard sharing, pair both ends in KDE Connect. Use **Add this IP to KDE Connect** if discovery fails. Select the recipient and enable the clipboard plugin on both ends for two-way sync. Mesh disables sending password-marked content when enabling automatic sync. Some apps copy secrets without marking them.
-4. Move the cursor into an editor on the other computer, type a test word and return across the opposite edge. If Lan Mouse cannot identify a unique running client, pause sharing before adjusting the layout.
-5. Under **Screens**, choose one of six colors, use the palette for a custom color or select **Theme**. This preference stays on the current computer.
+Omarchy installs missing packages with your approval. The installer checks for Python, jq, Lan Mouse, KDE Connect, KConfig, Zenity, wl-clipboard, iputils, iproute2, procps-ng, inotify-tools, D-Bus, OpenSSL 3.5 or later and Syncthing. Tailscale is installed only when selected. Screen synchronization is optional and starts disabled.
 
-The plugin runs without the original Mesh agent. If the agent is installed and configured, the same widget also offers its optional Android screenshots, remote clipboard retrieval and mobile companion. These features require the separate agent. Choose one clipboard sync provider per pair. The agent controls its own sharing state.
+If you downloaded an archive, extract it and run `bash install.sh` as your regular user. The installer preserves existing profiles by default. You can also run `bash install.sh --lan`, `bash install.sh --tailscale` or `bash install.sh --keep`. Stop input sharing before switching networks. The installer may restart the Omarchy shell if it still displays an older widget. Git checkouts and symbolic links stay in place.
+
+The separate Mesh agent adds Android screenshots, remote clipboard retrieval and a mobile companion. It manages its own sharing state. Choose one clipboard sync provider per pair.
+
+</details>
 
 ## Optional screen synchronization
 
@@ -47,9 +55,9 @@ The plugin runs without the original Mesh agent. If the agent is installed and c
 
 Mesh creates the dedicated `~/MeshSync` folder on both computers and enables syncing. This flow uses the Syncthing HTTP API on loopback and starts the Syncthing user service as needed. You can also share the dedicated folder manually in Syncthing and enable it in Mesh. Without sync, choose opposite screen edges manually.
 
-Mesh uses the dedicated `~/MeshSync` folder. Version 1.5.2 starts with sync turned off, including on systems that previously shared layouts through `~/Work`. Enable it separately on each device. Only share `~/MeshSync` with devices you trust to change screen positions. Existing records in Work can be left in place.
+Enable sync separately on each device, including computers that previously shared layouts through `~/Work`. Only share `~/MeshSync` with devices you trust to change screen positions. Existing records in Work can be left in place.
 
-**Disable in Mesh only** stops applying incoming screen positions and checking for Mesh updates. The Syncthing share stays configured and can still transfer files placed in `~/MeshSync`. To stop transfers, select **Manage folder in Syncthing** in the Mesh panel. In Syncthing, find **MeshSync** and choose **Pause**, or choose **Edit → Remove** to unshare the folder on that computer. Repeat on the other computer if you want its share paused or removed too. Check the folder status in Syncthing before placing any files there.
+**Disable in Mesh only** stops applying incoming screen positions and checking for signed packages in that folder. Automatic Git updates have a separate setting. The Syncthing share stays configured and can still transfer files placed in `~/MeshSync`. To stop transfers, select **Manage folder in Syncthing** in the Mesh panel. In Syncthing, find **MeshSync** and choose **Pause**, or choose **Edit → Remove** to unshare the folder on that computer. Repeat on the other computer if you want its share paused or removed too. Check the folder status in Syncthing before placing any files there.
 
 Place the notebook above the desktop. The desktop uses the top edge and the notebook uses the bottom edge. **Screens aligned** means both computers recorded opposite edges for the same revision. This status can remain visible while a computer sleeps. A new edit waits for the other computer to confirm it.
 
@@ -59,7 +67,7 @@ A local inotify watcher picks up incoming files. On a change, Mesh requests a sc
 
 ## Signed local updates
 
-Install 1.5.0 manually on both machines to migrate from Ed25519 to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Installations from a release archive use these signed updates.
+If migrating from an Ed25519 version, install 1.5.0 or later manually on both computers to switch to ML-DSA-65. Compare and confirm the new SHA-384 fingerprint. A previously trusted Ed25519 key does not carry over. Only install initial packages from a source you trust. Installations from a release archive use these signed updates.
 
 For a local update, place the new source in `~/MeshSync/omarchy-mesh-public`. Install it on the first PC. The installer signs the version and SHA-384 hashes of the runtime files with a dedicated ML-DSA-65 key. It saves the private key in the local Mesh configuration under `signing/device-ml-dsa-65.pem`. Keep that directory private. If you connected Syncthing after installation, announce the current version with the following command.
 

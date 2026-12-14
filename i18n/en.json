@@ -121,6 +121,6 @@
   "invalidSyncId": "Invalid ID. Paste the ID copied from the other computer.",
   "acceptSync": "Accept invitation",
   "syncNoInvite": "No invitation yet. Send one from the other PC, wait a few seconds, then try again.",
-  "syncTransferHelp": "Disabling in Mesh stops layout changes and update checks. Syncthing may still transfer files in ~/MeshSync. To stop file transfers, pause or remove the MeshSync folder in Syncthing.",
+  "syncTransferHelp": "Disabling Mesh sync stops layout changes and checks for signed packages in this folder. GitHub updates have a separate setting. Syncthing may still transfer files in ~/MeshSync. To stop file transfers, pause or remove the MeshSync folder in Syncthing.",
   "openSyncManager": "Manage folder in Syncthing"
 }
