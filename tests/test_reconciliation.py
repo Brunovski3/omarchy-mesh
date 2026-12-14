@@ -33,14 +33,78 @@ class PairTest(unittest.TestCase):
             with patch.object(mesh, "CONFIG", self.base / str(i)):
                 mesh.save_profile("lan", self.ips[1-i], edge)
 
-    def node(self, i, edge=None):
+    def node(self, i, edge=None, ui="1.5.7"):
         route = json.dumps([{"prefsrc": self.ips[i]}])
-        with patch.object(connection, "BASE", self.base / str(i)), \
+        with patch.dict(os.environ, MESH_UI_VERSION=ui), \
+             patch.object(connection, "BASE", self.base / str(i)), \
              patch.object(mesh, "CONFIG", self.base / str(i)), \
              patch.object(connection, "run", return_value=route):
             if edge:
                 self.assertEqual(mesh.dispatch("edge", edge), "refresh")
             return mesh.dispatch("reconcile")
+
+    def test_peer_reports_loaded_panel_even_when_manifests_match(self):
+        with patch.object(sync, "installed", return_value="1.5.7"):
+            self.node(0, ui="1.5.7")
+            pc = self.node(1, "right", ui="1.5.6")
+            self.assertEqual(pc["peerVersion"], "1.5.7")
+            self.assertFalse(pc["peerBehind"])
+            laptop = self.node(0, ui="1.5.7")
+            self.assertEqual(laptop["peerVersion"], "1.5.6")
+            self.assertTrue(laptop["peerBehind"])
+            self.assertEqual(laptop["layout"], "aligned")
+            self.node(1, ui="1.5.7")
+            laptop = self.node(0, ui="1.5.7")
+            self.assertEqual(laptop["peerVersion"], "1.5.7")
+            self.assertFalse(laptop["peerBehind"])
+            self.assertEqual(laptop["layout"], "aligned")
+
+    def test_missing_or_mismatched_ui_never_confirms_peer_version(self):
+        first = self.node(0)
+        self.assertFalse(first["peerVersionUnknown"])
+        self.node(1)
+        path = Path(first["peerPath"])
+        legacy = sync.record(path)
+        del legacy["uiVersion"]
+        for record in (legacy, {**legacy, "uiVersion": "1.5.6"}):
+            path.write_text(json.dumps(record))
+            state = self.node(0, ui="1.5.8")
+            self.assertEqual(state["peerVersion"], "")
+            self.assertTrue(state["peerVersionUnknown"])
+            self.assertFalse(state["peerBehind"])
+            self.assertEqual(state["layout"], "aligned")
+
+    def test_older_panel_uses_shell_ipc_when_available(self):
+        with patch.dict(os.environ), patch.object(connection, "run", return_value="1.5.6\n") as run:
+            os.environ.pop("MESH_UI_VERSION", None)
+            self.assertEqual(sync.running_ui(), "1.5.6")
+            run.assert_called_once_with("omarchy-shell", "bsantos.mesh", "uiVersion", timeout=2)
+            run.return_value = "unavailable"
+            self.assertEqual(sync.running_ui(), "")
+            run.side_effect = subprocess.TimeoutExpired("omarchy-shell", 2)
+            self.assertEqual(sync.running_ui(), "")
+
+    def test_unavailable_ui_clears_previous_report_without_losing_layout(self):
+        self.node(0, ui="1.5.6")
+        self.node(1, ui="1.5.7")
+        state = self.node(0, ui="")
+        self.assertFalse(state["peerBehind"])
+        peer = self.node(1)
+        record = sync.record(Path(peer["peerPath"]))
+        self.assertEqual(record["version"], sync.installed())
+        self.assertEqual(record["uiVersion"], "")
+        self.assertTrue(peer["peerVersionUnknown"])
+        self.assertEqual(peer["layout"], "aligned")
+
+    def test_ui_change_during_layout_failure_does_not_acknowledge_move(self):
+        self.node(0)
+        self.node(1, ui="1.5.6")
+        self.node(0, "left")
+        with patch.object(mesh, "ensure_monitor", return_value="edgeFailed"):
+            self.assertEqual(self.node(1, ui="1.5.7")["layout"], "layoutError")
+        state = self.node(0)
+        self.assertEqual(state["peerVersion"], "1.5.7")
+        self.assertEqual(state["layout"], "pending")
 
     def test_opt_in_required_even_when_both_folders_are_shared(self):
         old_work = self.base / "Work"

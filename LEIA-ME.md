@@ -34,7 +34,9 @@ Passe o mouse pela borda e digite em um editor no outro computador. Pra voltar, 
 
 ## Atualizações
 
-A partir da 1.5.7, o widget ativo verifica o GitHub a cada seis horas e atualiza pelo Omarchy com o painel fechado e o compartilhamento de mouse e teclado inativo. A atualização automática pula instalações com alterações locais. Pra atualizar agora ou sair de uma versão anterior instalada pelo catálogo, rode `omarchy plugin update bsantos.mesh`. Pra desligar as atualizações automáticas do GitHub, rode `omarchy bar set bsantos.mesh autoUpdate false --json`.
+Rode `omarchy plugin update bsantos.mesh` pra revisar as mudanças no terminal e confirmar a instalação. A partir da 1.5.8, o Mesh só consulta o GitHub se você ativar essa opção com `omarchy bar set bsantos.mesh checkForUpdates true --json`. Pra desativar, troque `true` por `false`.
+
+O Mesh compara seu commit com o do repositório oficial no máximo uma vez a cada seis horas. Ele pula instalações com alterações locais, forks e sessões com mouse e teclado compartilhados. Se os commits forem diferentes, **Revisar atualização** abre o mesmo comando interativo do Omarchy. Você pode cancelar depois de ler as mudanças.
 
 Se baixou um pacote, extraia e rode `bash install.sh` na pasta extraída. O instalador preserva os perfis existentes. As [dependências e opções de instalação](README.md#updates-and-dependencies) estão no guia em inglês.
 
@@ -46,7 +48,9 @@ Se baixou um pacote, extraia e rode `bash install.sh` na pasta extraída. O inst
 
 O Mesh cria `~/MeshSync` nos dois lados e ativa a sincronização. Você pode deixar os registros antigos em `~/Work` onde estão. Sem sincronização, configure as bordas opostas manualmente.
 
-**Desativar só no Mesh** interrompe a aplicação de posições e a busca por pacotes assinados nessa pasta. A atualização automática pelo GitHub tem uma configuração própria. O Syncthing pode continuar transferindo arquivos em `~/MeshSync`. Para interromper as transferências, clique em **Gerenciar pasta no Syncthing**, encontre **MeshSync** e use **Pausar** ou **Editar → Remover**. Repita no outro computador se quiser pausar ou remover o compartilhamento lá também.
+**Outro PC** mostra a última versão do widget informada pelo Syncthing. Se o outro computador estiver offline, esse dado pode estar desatualizado. Se aparecer **versão desconhecida**, atualize o Mesh para a 1.5.8 ou mais recente nos dois computadores e espere a sincronização. Pra conferir a versão em uso em cada um, rode `omarchy-shell bsantos.mesh uiVersion` nele.
+
+**Desativar só no Mesh** interrompe a aplicação de posições e a busca por pacotes assinados nessa pasta. A consulta opcional ao GitHub tem uma configuração própria. O Syncthing pode continuar transferindo arquivos em `~/MeshSync`. Para interromper as transferências, clique em **Gerenciar pasta no Syncthing**, encontre **MeshSync** e use **Pausar** ou **Editar → Remover**. Repita no outro computador se quiser pausar ou remover o compartilhamento lá também.
 
 Escolha uma das seis cores em **Telas**, abra a paleta para personalizar ou clique em **Tema** para seguir o Omarchy. A preferência fica neste computador.
 

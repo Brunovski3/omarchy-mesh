@@ -1,5 +1,4 @@
 """On-demand bridge between the Omarchy widget and local desktop tools."""
-import fcntl
 import http.client
 import json
 import os
@@ -311,35 +310,31 @@ def catalog_checkout():
             and (root / ".git").is_dir())
 
 
-def update_from_catalog():
-    if not catalog_checkout():
+def check_catalog():
+    if not catalog_checkout() or kvm_state() not in ("inactive", "missing"):
+        return "skipped"
+    git = ("git", "-C", str(reconciliation.ROOT))
+    origin = run(*git, "remote", "get-url", "origin").strip()
+    if origin not in (CATALOG_ORIGIN, CATALOG_ORIGIN + ".git") or run(*git, "status", "--porcelain").strip():
         return "skipped"
 
-    CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (CONFIG / "catalog-update").open("a+") as state:
-        try:
-            fcntl.flock(state, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+    head = run(*git, "rev-parse", "HEAD").strip()
+    cache = CONFIG / "catalog-check.json"
+    last = reconciliation.read(cache)
+    now = int(time.time())
+    checked = last.get("checked")
+    if type(checked) is int and 0 <= now - checked < UPDATE_INTERVAL:
+        remote = last.get("remote")
+        if not isinstance(remote, str) or not re.fullmatch(r"[a-f0-9]{40}", remote):
             return "skipped"
-        state.seek(0)
-        last = state.read().strip()
-        now = int(time.time())
-        if last.isdecimal() and 0 <= now - int(last) < UPDATE_INTERVAL:
+    else:
+        result = run(*git, "ls-remote", "--exit-code", CATALOG_ORIGIN, "HEAD", timeout=15)
+        match = re.fullmatch(r"([a-f0-9]{40})\s+HEAD", result.strip())
+        if not match:
             return "skipped"
-
-        git = ("git", "-C", str(reconciliation.ROOT))
-        origin = run(*git, "remote", "get-url", "origin").strip()
-        if origin not in (CATALOG_ORIGIN, CATALOG_ORIGIN + ".git"):
-            return "skipped"
-        if kvm_state() not in ("inactive", "missing") or run(*git, "status", "--porcelain").strip():
-            return "skipped"
-
-        state.seek(0)
-        state.truncate()
-        state.write(str(now))
-        state.flush()
-        run("timeout", "--kill-after=5s", "120s", "omarchy", "plugin", "update", PLUGIN_ID, "--yes", timeout=None)
-        return "ok"
+        remote = match[1]
+        connection.write_atomic(cache, json.dumps({"checked": now, "remote": remote}))
+    return "available" if head != remote else "current"
 
 
 def status(*, welcome=False):
@@ -504,8 +499,10 @@ def dispatch(action, target=""):
         return set_accent(target)
     if action == "status":
         return status(welcome=target == "welcome")
+    if action == "checkCatalog":
+        return check_catalog()
     if action == "catalogUpdate":
-        return update_from_catalog()
+        return "skipped"
     if action in ("lan", "tailscale"):
         try:
             return choose_profile(action)
@@ -548,8 +545,6 @@ def dispatch(action, target=""):
                         return "layoutError"
                 return result
             state = reconciliation.reconcile(data, ensure_monitor)
-            peer = reconciliation.version(state.get("peerVersion"))
-            state["peerBehind"] = bool(peer and peer < reconciliation.version(reconciliation.installed()))
             if reconciliation.enabled() and data:
                 try:
                     _, other = reconciliation.pair_files(data)

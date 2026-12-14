@@ -17,7 +17,7 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.5.7"
+  readonly property string pluginVersion: "1.5.8"
 
   function request(action, target) {
     if (worker.running) return
@@ -53,20 +53,34 @@ Panel {
     running: root.opened && root.notice !== ""
     onTriggered: root.notice = ""
   }
+  readonly property bool checkForUpdates: snapshot.catalogCheckout === true
+                                          && setting("checkForUpdates", false) === true
+  property bool updateAvailable: false
   Timer {
     interval: 15 * 60 * 1000
     repeat: true
-    running: root.bar !== null && ipc.enabled && root.snapshot.catalogCheckout === true
-             && root.setting("autoUpdate", true) === true
+    triggeredOnStart: true
+    running: root.bar !== null && ipc.enabled && root.checkForUpdates
     onTriggered: {
-      if (root.opened || root.sharing || worker.running || mesh.busy || reconciler.running) return
-      Quickshell.execDetached(["python3", "-B", root.scriptPath, "catalogUpdate"])
+      if (!root.sharing && !mesh.busy && !catalogCheck.running) catalogCheck.running = true
+    }
+  }
+  Process {
+    id: catalogCheck
+    command: ["python3", "-B", root.scriptPath, "checkCatalog"]
+    environment: ({ GIT_TERMINAL_PROMPT: "0" })
+    stdout: StdioCollector { id: catalogResult }
+    onExited: function(code) {
+      const available = code === 0 && catalogResult.text.trim() === '"available"'
+      const widgets = bar && typeof bar.moduleWidgets === "function" ? bar.moduleWidgets(moduleName) : [root]
+      for (const widget of widgets) widget.updateAvailable = available
     }
   }
   Commons.Translations { id: catalog; directory: Qt.resolvedUrl("i18n") }
 
   Process {
     id: worker
+    environment: ({ MESH_UI_VERSION: root.pluginVersion })
     stdout: StdioCollector { id: output }
     onExited: function(code) {
       if (code !== 0) {
@@ -138,6 +152,7 @@ Panel {
   }
   Process {
     id: reconciler
+    environment: ({ MESH_UI_VERSION: root.pluginVersion })
     command: ["python3", "-B", root.scriptPath, "reconcile"]
     stdout: StdioCollector { id: synced }
     onExited: function(code) {
@@ -629,6 +644,8 @@ Panel {
             width: parent.width
             snapshot: root.snapshot
             alignment: root.alignment
+            showUpdate: root.checkForUpdates && root.updateAvailable && !root.sharing
+            onReviewUpdate: Quickshell.execDetached(["omarchy-launch-terminal", "-e", "omarchy", "plugin", "update", "bsantos.mesh"])
             quality: root.quality
             busy: worker.running
             notice: root.notice

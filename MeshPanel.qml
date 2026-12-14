@@ -20,6 +20,8 @@ Column {
   readonly property color signalColor: !measured ? Qt.alpha(ink, 0.5) : grade === "good" ? tint : grade === "fair" ? Commons.Color.warning : Commons.Color.urgent
   property bool kdeExpanded: false
   property var alignment: ({})
+  property bool showUpdate: false
+  signal reviewUpdate()
   readonly property bool syncNotice: ["syncFolderMissing", "syncInviteSent", "syncSetupUnavailable", "syncNoPeer", "syncAlreadyShared", "syncHelp", "syncPeerAdded", "syncIdCopied", "invalidSyncId", "syncNoInvite"].includes(notice)
   readonly property string syncStatus: typeof alignment.syncEnabled !== "boolean" ? "meshSyncChecking"
       : !alignment.syncEnabled ? "meshSyncOff" : alignment.layout === "unlinked" ? "meshSyncPaused" : "meshSyncOn"
@@ -123,7 +125,8 @@ Column {
         font.pixelSize: Style.font.caption
       }
       Label {
-        text: panel.alignment.peerVersion ? panel.strings.t("otherScreen") + " · v" + panel.alignment.peerVersion : ""
+        text: panel.alignment.peerVersion ? panel.strings.t("peerVersion").arg(panel.alignment.peerVersion)
+            : panel.alignment.peerVersionUnknown ? panel.strings.t("peerVersionUnknown") : ""
         font.pixelSize: Style.font.caption
         color: Qt.alpha(panel.ink, 0.72)
       }
@@ -144,6 +147,14 @@ Column {
     wrapMode: Text.Wrap
     font.pixelSize: Style.font.caption
     color: Qt.alpha(panel.ink, 0.75)
+  }
+  Button {
+    width: parent.width
+    visible: panel.showUpdate
+    text: panel.strings.t("reviewUpdate")
+    bordered: true
+    enabled: !panel.busy
+    onClicked: panel.reviewUpdate()
   }
   Button {
     width: parent.width

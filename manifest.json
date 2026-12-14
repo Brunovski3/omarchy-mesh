@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bsantos.mesh",
   "name": "Omarchy Mesh",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "author": "Brunovski3",
   "license": "MIT",
   "description": "Share a mouse, keyboard and clipboard between two computers over LAN or Tailscale. Arrange screens and send files or links from the bar.",
@@ -18,14 +18,14 @@
     "category": "Network",
     "defaultSection": "right",
     "allowMultiple": false,
-    "defaults": { "autoUpdate": true },
+    "defaults": { "checkForUpdates": false },
     "schema": [
       {
-        "key": "autoUpdate",
+        "key": "checkForUpdates",
         "type": "boolean",
-        "label": "Automatic updates",
-        "description": "Check the official GitHub repository every six hours and apply updates through Omarchy.",
-        "defaultValue": true
+        "label": "Check for updates",
+        "description": "Check GitHub every six hours and show a review button. Installation requires confirmation in a terminal.",
+        "defaultValue": false
       }
     ]
   }

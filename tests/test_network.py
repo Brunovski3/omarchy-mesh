@@ -33,23 +33,54 @@ class NetworkTest(unittest.TestCase):
                 self.assertNotIn("welcome", mesh.dispatch("status", "welcome"))
                 self.assertFalse((mesh.CONFIG / "welcome-shown").exists())
 
-    def test_catalog_update_uses_omarchy_and_throttles_restarts(self):
-        self.run_tool.side_effect = [mesh.CATALOG_ORIGIN + ".git\n", "", ""]
-        with patch.object(mesh, "catalog_checkout", return_value=True):
-            self.assertEqual(mesh.dispatch("catalogUpdate"), "ok")
-            self.run_tool.assert_called_with(
-                "timeout", "--kill-after=5s", "120s", "omarchy", "plugin", "update",
-                "bsantos.mesh", "--yes", timeout=None,
-            )
-            self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
-            self.assertEqual(self.run_tool.call_count, 3)
-
-    def test_catalog_update_skips_local_installs(self):
-        with patch.object(mesh, "catalog_checkout", return_value=False):
-            self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
+    def test_catalog_checks_require_opt_in_and_legacy_timer_does_nothing(self):
+        root = mesh.reconciliation.ROOT
+        bar = json.loads((root / "manifest.json").read_text())["barWidget"]
+        self.assertIs(bar["defaults"]["checkForUpdates"], False)
+        setting = next(s for s in bar["schema"] if s["key"] == "checkForUpdates")
+        self.assertIs(setting["defaultValue"], False)
+        panel = (root / "Panel.qml").read_text()
+        self.assertIn('setting("checkForUpdates", false) === true', panel)
+        self.assertNotIn("--yes", panel)
+        self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
         self.run_tool.assert_not_called()
 
-    def test_catalog_update_skips_forks_dirty_checkouts_and_active_input_sharing(self):
+    def test_catalog_check_only_reads_remote_head_and_caches_it(self):
+        head, latest = "a" * 40, "b" * 40
+        origin = mesh.CATALOG_ORIGIN + ".git"
+        self.run_tool.side_effect = [
+            origin, "", head, latest + "\tHEAD\n", origin, "", head, origin, "", latest,
+            origin, "", latest, latest + "\tHEAD\n",
+        ]
+        with patch.object(mesh, "catalog_checkout", return_value=True), \
+             patch.object(mesh.time, "time", return_value=1) as clock:
+            self.assertEqual(mesh.dispatch("checkCatalog"), "available")
+            self.run_tool.assert_called_with(
+                "git", "-C", str(mesh.reconciliation.ROOT), "ls-remote", "--exit-code",
+                mesh.CATALOG_ORIGIN, "HEAD", timeout=15,
+            )
+            self.assertEqual(mesh.dispatch("checkCatalog"), "available")
+            self.assertEqual(mesh.dispatch("checkCatalog"), "current")
+            self.assertEqual(self.run_tool.call_count, 10)
+            clock.return_value += mesh.UPDATE_INTERVAL
+            self.assertEqual(mesh.dispatch("checkCatalog"), "current")
+            self.assertEqual(self.run_tool.call_count, 14)
+            for call in self.run_tool.call_args_list:
+                self.assertEqual(call.args[0], "git")
+                self.assertIn(call.args[3], ("remote", "status", "rev-parse", "ls-remote"))
+
+    def test_catalog_check_skips_invalid_remote_output(self):
+        self.run_tool.side_effect = [mesh.CATALOG_ORIGIN, "", "a" * 40, "unexpected"]
+        with patch.object(mesh, "catalog_checkout", return_value=True):
+            self.assertEqual(mesh.dispatch("checkCatalog"), "skipped")
+        self.assertFalse((mesh.CONFIG / "catalog-check.json").exists())
+
+    def test_catalog_check_skips_local_installs(self):
+        with patch.object(mesh, "catalog_checkout", return_value=False):
+            self.assertEqual(mesh.dispatch("checkCatalog"), "skipped")
+        self.run_tool.assert_not_called()
+
+    def test_catalog_check_skips_forks_dirty_checkouts_and_active_input_sharing(self):
         for origin, git_status, kvm in (
             ("https://github.com/example/omarchy-mesh", "", "inactive"),
             (mesh.CATALOG_ORIGIN, " M Panel.qml", "inactive"),
@@ -60,9 +91,9 @@ class NetworkTest(unittest.TestCase):
                  patch.object(mesh, "kvm_state", return_value=kvm):
                 self.run_tool.reset_mock()
                 self.run_tool.side_effect = [origin, git_status]
-                self.assertEqual(mesh.dispatch("catalogUpdate"), "skipped")
+                self.assertEqual(mesh.dispatch("checkCatalog"), "skipped")
                 self.assertLessEqual(self.run_tool.call_count, 2)
-                self.assertFalse((mesh.CONFIG / "catalog-update").read_text())
+                self.assertFalse((mesh.CONFIG / "catalog-check.json").exists())
 
     def test_guide_is_per_peer(self):
         with patch.object(mesh.connection, "agent_installed", return_value=False), \

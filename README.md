@@ -34,7 +34,9 @@ Move the pointer across the edge and type in an editor on the other computer. Mo
 
 ## Updates and dependencies
 
-Starting with 1.5.7, the enabled widget checks the official GitHub repository every six hours when the panel is closed and input sharing is idle. It applies updates through Omarchy and skips checkouts with local edits. To update an older Git installation or check immediately, run `omarchy plugin update bsantos.mesh`. To disable automatic Git updates, run `omarchy bar set bsantos.mesh autoUpdate false --json`.
+Run `omarchy plugin update bsantos.mesh` to review changes in a terminal and confirm installation. Starting with 1.5.8, Mesh only checks GitHub if you opt in. Enable checks with `omarchy bar set bsantos.mesh checkForUpdates true --json`. To turn them off, replace `true` with `false`.
+
+Mesh compares your Git commit with the official repository’s HEAD at most once every six hours. It skips local edits, forks and active input sharing. If the commits differ, **Review update** opens the same interactive Omarchy command. You can cancel after reading the changes.
 
 <details>
 <summary>Packages, manual installation and the optional Mesh agent</summary>
@@ -57,9 +59,11 @@ Mesh creates the dedicated `~/MeshSync` folder on both computers and enables syn
 
 Enable sync separately on each device, including computers that previously shared layouts through `~/Work`. Only share `~/MeshSync` with devices you trust to change screen positions. Existing records in Work can be left in place.
 
-**Disable in Mesh only** stops applying incoming screen positions and checking for signed packages in that folder. Automatic Git updates have a separate setting. The Syncthing share stays configured and can still transfer files placed in `~/MeshSync`. To stop transfers, select **Manage folder in Syncthing** in the Mesh panel. In Syncthing, find **MeshSync** and choose **Pause**, or choose **Edit → Remove** to unshare the folder on that computer. Repeat on the other computer if you want its share paused or removed too. Check the folder status in Syncthing before placing any files there.
+**Disable in Mesh only** stops applying incoming screen positions and checking for signed packages in that folder. Optional GitHub checks have a separate setting. The Syncthing share stays configured and can still transfer files placed in `~/MeshSync`. To stop transfers, select **Manage folder in Syncthing** in the Mesh panel. In Syncthing, find **MeshSync** and choose **Pause**, or choose **Edit → Remove** to unshare the folder on that computer. Repeat on the other computer if you want its share paused or removed too. Check the folder status in Syncthing before placing any files there.
 
 Place the notebook above the desktop. The desktop uses the top edge and the notebook uses the bottom edge. **Screens aligned** means both computers recorded opposite edges for the same revision. This status can remain visible while a computer sleeps. A new edit waits for the other computer to confirm it.
+
+**Other PC** shows the last widget version reported through Syncthing. It can be out of date while the other computer is offline. If you see **version unknown**, update Mesh to 1.5.8 or later on both computers and let them sync. To check a computer directly, run `omarchy-shell bsantos.mesh uiVersion` on it.
 
 Each side writes its version, edge, revision and origin to its own file under `.omarchy-mesh-sync`. The pair directory derives from the two IPv4 addresses. Higher revisions win. Ties prefer vertical layouts, then a stable device order. The layout files contain no clipboard data.
 

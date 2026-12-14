@@ -46,6 +46,17 @@ def installed():
     return read(ROOT / "manifest.json").get("version", "")
 
 
+def running_ui():
+    value = os.getenv("MESH_UI_VERSION")
+    if value is None:
+        # An older panel can still be loaded after the Python files update.
+        try:
+            value = connection.run("omarchy-shell", "bsantos.mesh", "uiVersion", timeout=2).strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    return value if version(value) else ""
+
+
 def sync_flag():
     return connection.BASE / "omarchy-mesh-public" / "sync-enabled"
 
@@ -247,6 +258,16 @@ def reconcile(data, apply, changed=False):
     try:
         mine, other = pair_files(data)
         local, peer = record(mine), record(other)
+        ui = running_ui()
+        # Keep version readable by older widgets. Only a matching uiVersion
+        # confirms the value came from a loaded panel rather than a manifest.
+        reported = {"version": ui or installed(), "uiVersion": ui}
+        peer_ui = peer.get("uiVersion", "")
+        if peer_ui != peer.get("version"):
+            peer_ui = ""
+        state = {"peerVersion": peer_ui, "peerVersionUnknown": bool(peer and not peer_ui),
+                 "peerBehind": bool(ui and peer_ui and version(peer_ui) < version(ui))}
+        previous = local.copy()
         edge = data["edge"]
         if not local:
             local = {"seq": 0, "owner": mine.stem, "edge": edge}
@@ -260,13 +281,14 @@ def reconcile(data, apply, changed=False):
                 desired = OPPOSITE[peer["edge"]]
                 local.update(seq=peer["seq"], owner=peer["owner"], edge=desired)
         if not changed and apply(data, local["edge"]) != "refresh":
-            return {"layout": "layoutError", "peerVersion": peer.get("version", "")}
-        local["version"] = installed()
+            if previous:
+                write_shared(mine, {**previous, **reported})
+            return {**state, "layout": "layoutError"}
+        local.update(reported)
         write_shared(mine, local)
         confirmed = bool(peer and peer["seq"] == local["seq"] and peer["owner"] == local["owner"]
                          and peer["edge"] == OPPOSITE[local["edge"]])
-        return {"layout": "aligned" if confirmed else "pending", "edge": local["edge"],
-                "peerVersion": peer.get("version", "")}
+        return {**state, "layout": "aligned" if confirmed else "pending", "edge": local["edge"]}
     except (OSError, ValueError, TypeError, IndexError, KeyError, subprocess.SubprocessError):
         return {"layout": "layoutError"}
 
