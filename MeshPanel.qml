@@ -341,7 +341,13 @@ Column {
       RowLayout {
         width: parent.width
         visible: panel.step === 2
-        Action { action: "configure"; visible: panel.snapshot.kvm !== "missing" }
+        Button {
+          Layout.fillWidth: true
+          text: panel.strings.t("pairMesh")
+          bordered: true
+          enabled: !panel.busy
+          onClicked: panel.requested("prepare", panel.network.mode)
+        }
         Button {
           Layout.fillWidth: true
           text: panel.strings.t("nextStep")

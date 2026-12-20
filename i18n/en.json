@@ -83,7 +83,7 @@
   "setupTitle2": "Authorize keyboard and mouse",
   "setupTitle3": "Share files and text",
   "setupHelp1": "Choose an option on both computers. Mesh installs the required apps and may ask for your system password.",
-  "setupHelp2": "Open Lan Mouse on both computers. Compare fingerprints before authorizing the other PC. Save and close the app before enabling KVM.",
+  "setupHelp2": "Pause sharing. Compare the code on both PCs before pairing.",
   "setupHelp3": "For files and clipboard sync, pair both computers in KDE Connect. You can finish without pairing to use just the keyboard and mouse.",
   "nextStep": "Continue",
   "back": "Back",
@@ -125,5 +125,6 @@
   "acceptSync": "Accept invitation",
   "syncNoInvite": "No invitation yet. Send one from the other PC, wait a few seconds, then try again.",
   "syncTransferHelp": "Disabling Mesh sync stops layout changes and checks for signed packages in this folder. GitHub updates have a separate setting. Syncthing may still transfer files in ~/MeshSync. To stop file transfers, pause or remove the MeshSync folder in Syncthing.",
-  "openSyncManager": "Manage folder in Syncthing"
+  "openSyncManager": "Manage folder in Syncthing",
+  "pairMesh": "Pair"
 }

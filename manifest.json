@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bsantos.mesh",
   "name": "Omarchy Mesh",
-  "version": "1.5.8",
+  "version": "1.6.0",
   "author": "Brunovski3",
   "license": "MIT",
   "description": "Share a mouse, keyboard and clipboard between two computers over LAN or Tailscale. Arrange screens and send files or links from the bar.",

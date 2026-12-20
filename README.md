@@ -14,12 +14,13 @@ Run this in a graphical Omarchy session **on both computers**.
 omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-1. Choose a spot on the bar. On a fresh installation, Mesh opens the setup guide. If you already have a profile, click the Mesh icon to open it.
-2. Choose the same connection on both computers, then click **Install and connect**. Omarchy may ask for your password to install missing packages.
-   - **Local network** works over Wi-Fi or Ethernet. Enter the other computer’s private IPv4 address, shown in its setup dialog.
-   - **Tailscale** connects computers on different networks. Sign in to the same tailnet on both and pick the other computer.
-3. Pick the edge that leads to the other screen. For a laptop on your right, choose **Right** on the desktop and **Left** on the laptop.
-4. Open **Lan Mouse** on both computers. Compare fingerprints, authorize the other computer, save and close both standalone apps. Turn on the switch in the Mesh header.
+1. Place the widget on both bars. On first use Mesh searches the local network. If packages are missing, Omarchy opens a terminal for approval. No commands are required.
+2. If several PCs appear, select the other address. Compare the entire code on both screens. Click **Pair** on both computers only if the codes match. This grants the other PC control of your keyboard and mouse.
+3. Mesh saves both authorizations, chooses opposite edges and starts sharing. Adjust placement under **Screens**. With reconnect enabled, Mesh resumes sharing when the widget starts unless you stopped sharing.
+
+Discovery lasts up to 90 seconds. Open setup on both PCs to retry. For different networks, cancel local discovery, select **Tailscale** and sign in to the same tailnet. Existing profiles are preserved. To pair again, pause sharing and use **Screens → Run setup again → Pair** on both PCs.
+
+Pairing uses UDP and TCP port 42429. Broadcast discovery requires a shared private IPv4 subnet. Lan Mouse uses UDP 4242. Mesh keeps the private key under `omarchy-mesh-public/mesh.pem` in your config directory. Pair again after an address or identity change.
 
 Move the pointer across the edge and type in an editor on the other computer. Move back through the opposite edge to return.
 
@@ -42,6 +43,8 @@ Mesh compares your Git commit with the official repository’s HEAD at most once
 <summary>Packages, manual installation and the optional Mesh agent</summary>
 
 Omarchy installs missing packages with your approval. The installer checks for Python, jq, Lan Mouse, KDE Connect, KConfig, Zenity, wl-clipboard, iputils, iproute2, procps-ng, inotify-tools, D-Bus, OpenSSL 3.5 or later and Syncthing. Tailscale is installed only when selected. Screen synchronization is optional and starts disabled.
+
+**Upgrading from a pre-1.6 archive:** install the 1.6 archive on each PC once. Earlier offline updaters do not include the new pairing module in their file list. Git installations use the regular Omarchy update command.
 
 If you downloaded an archive, extract it and run `bash install.sh` as your regular user. The installer preserves existing profiles by default. You can also run `bash install.sh --lan`, `bash install.sh --tailscale` or `bash install.sh --keep`. Stop input sharing before switching networks. The installer may restart the Omarchy shell if it still displays an older widget. Git checkouts and symbolic links stay in place.
 

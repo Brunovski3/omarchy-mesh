@@ -17,7 +17,7 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.5.8"
+  readonly property string pluginVersion: "1.6.0"
 
   function request(action, target) {
     if (worker.running) return
@@ -32,12 +32,14 @@ Panel {
     }
     if (action === "prepare" && (target === "lan" || target === "tailscale")) {
       const installer = scriptPath.replace(/mesh\.py$/, "install.sh")
-      Quickshell.execDetached(["omarchy-launch-terminal", "-e", "bash", installer, "--prepare", target])
+      Quickshell.execDetached(["bash", installer, "--auto", target])
       return
     }
     if (action === "edge" && alignment.layout === "aligned")
       alignment = Object.assign({}, alignment, {layout: "pending"})
-    worker.command = ["python3", "-B", scriptPath, action, target || ""]
+    worker.command = action === "status" && target === "welcome"
+      ? ["bash", scriptPath.replace(/mesh\.py$/, "install.sh"), "--startup"]
+      : ["python3", "-B", scriptPath, action, target || ""]
     worker.running = true
   }
 
@@ -99,7 +101,9 @@ Panel {
           if (root.recipientId && !result.peers.some(peer => peer.id === root.recipientId)) root.recipientId = ""
           if (root.snapshot.network?.ip !== result.network?.ip) root.alignment = ({})
           root.snapshot = result
-          if (result.welcome === true && !root.opened) Qt.callLater(root.open)
+          if (result.welcome === true && result.kvm !== "external")
+            Qt.callLater(root.request, "prepare", "lan")
+          if (result.resume === true) Qt.callLater(root.request, "start")
           root.measure()
           Qt.callLater(root.syncLayout)
         }

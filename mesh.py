@@ -1,4 +1,5 @@
 """On-demand bridge between the Omarchy widget and local desktop tools."""
+import fcntl
 import http.client
 import json
 import os
@@ -12,6 +13,7 @@ from ipaddress import IPv4Address, ip_network
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pairing
 import connection
 import reconciliation
 
@@ -147,6 +149,8 @@ def mouse_config(data):
 def save_profile(mode, address, edge):
     if edge not in EDGES or not valid_ip(mode, address):
         raise ValueError("Invalid profile")
+    if profile().get("ip") != address:
+        (CONFIG / "resume").unlink(missing_ok=True)
     data = {"mode": mode, "ip": address, "edge": edge}
     CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
     # Keep permissions granted in Lan Mouse local to the selected peer.
@@ -357,6 +361,10 @@ def status(*, welcome=False):
             result["kde"] = "unavailable"
     if welcome and not result["network"] and not result["agent"] and claim_welcome():
         result["welcome"] = True
+    if welcome and result["network"] and not result["network"].get("legacy") and result["reconnect"]:
+        resume = CONFIG / "resume"
+        if result["kvm"] == "inactive" and resume.is_file() and resume.read_text() == result["network"]["ip"]:
+            result["resume"] = True
     return result
 
 
@@ -494,7 +502,90 @@ def setup_sync(accept=False):
         return "syncSetupUnavailable"
 
 
+def enroll(mode):
+    pt = (os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")).startswith("pt")
+    def tr(br, en):
+        return br if pt else en
+
+    def wait(message, task):
+        with subprocess.Popen(["zenity", "--progress", "--pulsate", "--auto-close",
+                               "--title=Omarchy Mesh", "--text=" + message],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as progress:
+            try:
+                result = task(lambda: progress.poll() is None)
+                if progress.poll() is not None:
+                    raise InterruptedError()
+                return result
+            finally:
+                if progress.poll() is None:
+                    progress.terminate()
+
+    if mode not in ("lan", "tailscale") or kvm_state() != "inactive":
+        return "stopFirst"
+    CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (CONFIG / "pair.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if mode == "lan":
+            rows = json.loads(run("ip", "-j", "-4", "addr", "show", "up", "scope", "global"))
+            local = local_addresses()
+            nets = {a["local"]: a["broadcast"] for row in rows for a in row.get("addr_info", [])
+                    if a.get("local") in local and a.get("broadcast")}
+            if not nets:
+                return "noPeers"
+            message = tr("Procurando outro PC… Abra o Mesh nos dois PCs.",
+                         "Looking for another PC… Open Mesh on both computers.")
+            peers = wait(message, lambda waiting: pairing.discover(nets, lambda ip: valid_ip(mode, ip), waiting))
+        else:
+            peers = list(tailnet_peers())
+        if not peers:
+            return "noPeers"
+        peer = peers[0] if len(peers) == 1 else run(
+            "zenity", "--list", "--title=Omarchy Mesh", "--column=IP", *peers, timeout=None).strip()
+        if peer not in peers:
+            return "cancel"
+        route = json.loads(run("ip", "-j", "-4", "route", "get", peer))
+        local = route[0].get("prefsrc", "") if route else ""
+        if not valid_ip(mode, local) or local == peer or (mode == "lan" and local not in nets):
+            return "invalidIp"
+        cert, own = pairing.identity(CONFIG)
+        def approve(code):
+            prompt = tr("Confirme apenas se o código for igual nos dois PCs. Este computador poderá controlar seu mouse e teclado. O pareamento substitui a autorização anterior para este IP.",
+                        "Confirm only if both PCs show the same code. This computer can control your mouse and keyboard. Pairing replaces prior authorization for this IP.")
+            return subprocess.run(["zenity", "--question", "--no-markup", "--default-cancel",
+                                   "--title=Omarchy Mesh", "--timeout=90",
+                                   "--ok-label=" + tr("Parear", "Pair"),
+                                   "--text=" + peer + "\n\n" + code + "\n\n" + prompt],
+                                  timeout=95).returncode == 0
+
+        message = tr("Aguardando o Mesh em ", "Waiting for Mesh on ") + peer
+        with wait(message, lambda waiting: pairing.connect(local, peer, waiting)) as stream:
+            fingerprint = pairing.exchange(stream, own, approve)
+        if not fingerprint:
+            return "cancel"
+        edge = "right" if IPv4Address(local) < IPv4Address(peer) else "left"
+        data = {"ip": peer, "edge": edge, "mode": mode}
+        with reconciliation.locked():
+            if kvm_state() != "inactive":
+                return "stopFirst"
+            config = mouse_config(data)
+            if config.exists():
+                connection.write_atomic(config.with_suffix(".toml.bak"), config.read_text())
+            connection.write_atomic(config, pairing.configuration(cert, peer, edge, fingerprint))
+            save_profile(mode, peer, edge)
+            connection.write_atomic(CONFIG / ("paired-" + peer), "done")
+        return dispatch("start")
+
+
 def dispatch(action, target=""):
+    if action == "enroll":
+        try:
+            return enroll(target)
+        except InterruptedError:
+            return "cancel"
+        except subprocess.CalledProcessError as error:
+            return "cancel" if error.returncode == 1 and error.cmd[0] == "zenity" else "pairFailed"
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return "pairFailed"
     if action == "accent":
         return set_accent(target)
     if action == "status":
@@ -630,8 +721,11 @@ def dispatch(action, target=""):
             return "refresh"
         run("systemd-run", "--user", "--collect", "--unit=" + UNIT,
             "--property=Type=exec", "--property=Restart=on-failure", "--property=RestartSec=5s", shutil.which("lan-mouse"), "--config", str(mouse_config(data)), "daemon")
+        if (CONFIG / "mesh.pem").is_file() and "cert_path =" in mouse_config(data).read_text():
+            connection.write_atomic(CONFIG / "resume", data["ip"])
         return "refresh"
     if action == "stop":
+        (CONFIG / "resume").unlink(missing_ok=True)
         run("systemctl", "--user", "stop", UNIT)
         return "refresh"
     if action in ("pair", "configure"):

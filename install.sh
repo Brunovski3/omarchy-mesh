@@ -6,10 +6,22 @@ id=bsantos.mesh
 dest="$config/omarchy/plugins/$id"
 mode=""
 prepare=0
+auto=0
 pt=0
 [[ ${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}} == pt* ]] && pt=1
 say() { if (( pt )); then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 case ${1:-} in
+  --startup)
+    if command -v python3 >/dev/null; then
+      exec python3 -B "$source_dir/mesh.py" status welcome
+    fi
+    if [[ ! -s "$config/omarchy-mesh-public/network.json" && ! -s "$config/omarchy-mesh/config.json" ]]; then
+      printf '%s\n' '{"network":{},"peers":[],"kvm":"missing","welcome":true}'
+    else
+      printf '%s\n' '"missingTool"'
+    fi
+    exit ;;
+  --auto|--interactive) prepare=1; auto=1; mode=${2:?} ;;
   --prepare) prepare=1; mode=${2:?} ;;
   --lan) mode=lan ;;
   --tailscale) mode=tailscale ;;
@@ -48,6 +60,9 @@ missing=()
 for pkg in "${packages[@]}"; do
   pacman -Q -- "$pkg" &>/dev/null || missing+=("$pkg")
 done
+if [[ ${1:-} == --auto && ( ${#missing[@]} -gt 0 || $mode == tailscale ) ]]; then
+  exec omarchy-launch-terminal -e bash "$source_dir/install.sh" --interactive "$mode"
+fi
 if (( ${#missing[@]} )); then
   say "Instalando dependências" "Installing dependencies"
   printf '  %s\n' "${missing[*]}"
@@ -71,7 +86,7 @@ if (( ! prepare )); then
   mkdir -p "$config/omarchy/plugins"
   stage=$(mktemp -d "$config/omarchy/.mesh-install.XXXXXXXX")
   trap 'rm -rf -- "$stage"' EXIT
-  cp -R "$source_dir"/{Panel.qml,MeshPanel.qml,LayoutEditor.qml,Service.qml,mesh.py,connection.py,reconciliation.py,manifest.json,install.sh,i18n} "$stage/"
+  cp -R "$source_dir"/{Panel.qml,MeshPanel.qml,LayoutEditor.qml,Service.qml,mesh.py,connection.py,pairing.py,reconciliation.py,manifest.json,install.sh,i18n} "$stage/"
   omarchy plugin validate "$stage"
   version=$(jq -r '.version' "$stage/manifest.json")
   grep -Fqx "  readonly property string pluginVersion: \"$version\"" "$stage/Panel.qml" || { echo "Panel version mismatch" >&2; exit 1; }
@@ -92,7 +107,15 @@ if [[ $mode != keep ]]; then
   if (( prepare )); then
     runtime="$source_dir"
   fi
-  result=$(python3 -B "$runtime/mesh.py" "$mode")
+  if (( auto )); then
+    result=$(python3 -B "$runtime/mesh.py" enroll "$mode")
+    case $result in
+      '"refresh"'|'"cancel"') ;;
+      *) zenity --warning --title="Omarchy Mesh" --text="$(say "Verifique a rede, feche o Lan Mouse e tente de novo nos dois PCs." "Check the network, close Lan Mouse and retry on both PCs.")" || true ;;
+    esac
+  else
+    result=$(python3 -B "$runtime/mesh.py" "$mode")
+  fi
   if [[ $result != '"refresh"' ]]; then
     say "Conclua a conexão na aba Telas." "Finish connecting under Screens."
     echo "$result"

@@ -43,6 +43,21 @@ class InstallerTest(unittest.TestCase):
     def profile(self):
         return json.loads((self.home / ".config/omarchy-mesh-public/network.json").read_text())
 
+    def test_auto_installs_missing_packages_before_enrollment(self):
+        for name, body in {
+            "omarchy-launch-terminal": 'shift; exec "$@"',
+            "python3": 'echo \'"refresh"\'',
+        }.items():
+            command = self.home / name
+            command.write_text('#!/bin/bash\necho "' + name + ' $*" >> "$LOG"\n' + body + '\n')
+            command.chmod(0o755)
+        self.install("--auto", "lan")
+        calls = self.log.read_text()
+        self.assertEqual(calls.count("omarchy pkg add"), 1)
+        self.assertLess(calls.index("omarchy pkg add"), calls.index("mesh.py enroll lan"))
+        self.assertNotIn("tailscale", calls)
+        self.assertFalse(self.dest.exists())
+
     def test_fresh_local_then_reinstall(self):
         self.install()
         self.assertEqual(self.profile(), {"mode":"lan", "ip":"192.168.0.25", "edge":"top"})

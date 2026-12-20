@@ -23,7 +23,7 @@ WORK = Path.home() / "MeshSync"
 SHARED = WORK / ".omarchy-mesh-sync"
 OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 FILES = ("Panel.qml", "MeshPanel.qml", "LayoutEditor.qml", "Service.qml", "mesh.py",
-         "connection.py", "reconciliation.py", "install.sh", "manifest.json", "i18n/en.json", "i18n/pt-BR.json")
+         "connection.py", "pairing.py", "reconciliation.py", "install.sh", "manifest.json", "i18n/en.json", "i18n/pt-BR.json")
 
 
 def read(path):

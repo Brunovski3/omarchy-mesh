@@ -14,12 +14,13 @@ Rode este comando **nos dois computadores**, dentro da sessão gráfica do Omarc
 omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-1. Escolha onde o ícone vai ficar na barra. Na primeira instalação, o Mesh abre o assistente. Se você já tem um perfil, clique no ícone pra abrir o painel.
-2. Escolha a mesma opção nos dois computadores e clique em **Instalar e conectar**. O Omarchy pode pedir sua senha pra instalar os pacotes que faltam.
-   - **Rede local** funciona no mesmo Wi-Fi ou na mesma rede por cabo. Digite o IPv4 privado que aparece no assistente do outro computador.
-   - **Tailscale** conecta computadores em redes diferentes. Entre na mesma rede do Tailscale nos dois e selecione a outra máquina.
-3. Escolha a borda por onde o mouse vai passar. Se o notebook fica à direita do PC, escolha a borda direita no PC e a esquerda no notebook.
-4. Abra o **Lan Mouse** nos dois computadores. Compare as impressões digitais, autorize o outro computador, salve e feche os dois aplicativos. Ative o compartilhamento no topo do painel do Mesh.
+1. Adicione o widget à barra nos dois PCs. No primeiro uso, o Mesh procura outro PC na rede local. Se faltarem pacotes, o Omarchy abre um terminal para pedir autorização. Você não precisa digitar comandos.
+2. Se aparecer mais de um PC, selecione o endereço do outro. Compare o código completo nas duas telas e clique em **Parear** em ambas somente se os códigos forem iguais. Isso permite que o outro PC controle o mouse e o teclado.
+3. O Mesh salva as autorizações, escolhe bordas opostas e inicia o compartilhamento. Ajuste a posição em **Telas**. Com a reconexão ligada, o Mesh retoma o compartilhamento ao iniciar o widget, a menos que você o tenha desligado.
+
+A descoberta dura até 90 segundos. Para repetir, abra o assistente nos dois PCs. Para redes diferentes, cancele a busca local, selecione **Tailscale** e faça login na mesma rede privada. Se já tiver um perfil, pause o compartilhamento e use **Telas → Refazer configuração → Parear** nos dois PCs.
+
+O pareamento usa UDP e TCP na porta 42429. A descoberta por broadcast exige a mesma sub-rede IPv4. O Lan Mouse usa UDP 4242. O Mesh mantém a chave privada em `omarchy-mesh-public/mesh.pem` na pasta de configuração. Se o endereço ou a identidade mudar, refaça o pareamento.
 
 Passe o mouse pela borda e digite em um editor no outro computador. Pra voltar, passe pela borda oposta.
 
@@ -37,6 +38,8 @@ Passe o mouse pela borda e digite em um editor no outro computador. Pra voltar, 
 Rode `omarchy plugin update bsantos.mesh` pra revisar as mudanças no terminal e confirmar a instalação. A partir da 1.5.8, o Mesh só consulta o GitHub se você ativar essa opção com `omarchy bar set bsantos.mesh checkForUpdates true --json`. Pra desativar, troque `true` por `false`.
 
 O Mesh compara seu commit com o do repositório oficial no máximo uma vez a cada seis horas. Ele pula instalações com alterações locais, forks e sessões com mouse e teclado compartilhados. Se os commits forem diferentes, **Revisar atualização** abre o mesmo comando interativo do Omarchy. Você pode cancelar depois de ler as mudanças.
+
+**Atualização de pacote anterior à versão 1.6** — instale o pacote 1.6 uma vez em cada PC. O atualizador offline antigo não inclui o módulo de pareamento. Instalações Git usam o comando de atualização do Omarchy.
 
 Se baixou um pacote, extraia e rode `bash install.sh` na pasta extraída. O instalador preserva os perfis existentes. As [dependências e opções de instalação](README.md#updates-and-dependencies) estão no guia em inglês.
 

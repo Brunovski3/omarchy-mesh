@@ -83,7 +83,7 @@
   "setupTitle2": "Autorize o teclado e o mouse",
   "setupTitle3": "Compartilhe arquivos e texto",
   "setupHelp1": "Escolha uma opção nos dois PCs. O Mesh instala os programas necessários e pode pedir sua senha do sistema.",
-  "setupHelp2": "Abra o Lan Mouse nos dois computadores. Compare as impressões digitais antes de autorizar o outro PC. Salve e feche o aplicativo antes de ligar o KVM.",
+  "setupHelp2": "Pause o compartilhamento. Compare o código nos dois PCs antes de parear.",
   "setupHelp3": "Para enviar arquivos e sincronizar texto, pareie os dois lados no KDE Connect. Você pode concluir sem parear e usar só o teclado e o mouse.",
   "nextStep": "Continuar",
   "back": "Voltar",
@@ -125,5 +125,6 @@
   "acceptSync": "Aceitar convite",
   "syncNoInvite": "Ainda não chegou um convite. Envie pelo outro PC, espere alguns segundos e tente novamente.",
   "syncTransferHelp": "Desativar a sincronização no Mesh interrompe os ajustes de tela e a busca de pacotes assinados nessa pasta. As atualizações pelo GitHub têm uma opção própria. O Syncthing ainda pode transferir arquivos de ~/MeshSync. Para interromper as transferências, pause ou remova a pasta MeshSync no Syncthing.",
-  "openSyncManager": "Gerenciar pasta no Syncthing"
+  "openSyncManager": "Gerenciar pasta no Syncthing",
+  "pairMesh": "Parear"
 }
