@@ -14,7 +14,7 @@ Run this in a graphical Omarchy session **on both computers**.
 omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-1. Place the widget on both bars. On first use Mesh searches the local network. If packages are missing, Omarchy opens a terminal for approval. No commands are required.
+1. Place the widget on both bars. Choose a network and click **Install and connect** on each PC to start setup. If packages are missing, Omarchy opens a terminal for approval. No commands are required.
 2. If several PCs appear, select the other address. Compare the entire code on both screens. Click **Pair** on both computers only if the codes match. This grants the other PC control of your keyboard and mouse.
 3. Mesh saves both authorizations, chooses opposite edges and starts sharing. Adjust placement under **Screens**. With reconnect enabled, Mesh resumes sharing when the widget starts unless you stopped sharing.
 

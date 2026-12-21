@@ -36,6 +36,17 @@ class InstallerTest(unittest.TestCase):
             tool.write_text('#!/bin/bash\necho "'+name+' $*" >> "$LOG"\n'+body+'\n')
             tool.chmod(0o755)
 
+    def test_welcome_opens_setup_without_installing(self):
+        result = self.install("--startup")
+        self.assertTrue(json.loads(result.stdout)["welcome"])
+        calls = self.log.read_text() if self.log.exists() else ""
+        self.assertNotIn("omarchy pkg", calls)
+        self.assertNotIn("sudo ", calls)
+        panel = (ROOT / "Panel.qml").read_text()
+        welcome = panel.split("if (result.welcome", 1)[1].split("if (result.resume", 1)[0]
+        self.assertIn("Qt.callLater(root.open)", welcome)
+        self.assertNotIn("prepare", welcome)
+
     def install(self, *options, check=True):
         return subprocess.run(["bash", "install.sh", *options], env=self.env, cwd=ROOT,
                               capture_output=True, text=True, timeout=20, check=check)

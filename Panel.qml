@@ -17,7 +17,7 @@ Panel {
   property string notice: ""
 
   // A cached component can read a newer manifest. Report the code loaded by Qt.
-  readonly property string pluginVersion: "1.6.0"
+  readonly property string pluginVersion: "1.6.1"
 
   function request(action, target) {
     if (worker.running) return
@@ -101,8 +101,8 @@ Panel {
           if (root.recipientId && !result.peers.some(peer => peer.id === root.recipientId)) root.recipientId = ""
           if (root.snapshot.network?.ip !== result.network?.ip) root.alignment = ({})
           root.snapshot = result
-          if (result.welcome === true && result.kvm !== "external")
-            Qt.callLater(root.request, "prepare", "lan")
+          if (result.welcome === true && result.kvm !== "external" && !root.opened)
+            Qt.callLater(root.open)
           if (result.resume === true) Qt.callLater(root.request, "start")
           root.measure()
           Qt.callLater(root.syncLayout)

@@ -14,7 +14,7 @@ Rode este comando **nos dois computadores**, dentro da sessão gráfica do Omarc
 omarchy plugin add https://github.com/Brunovski3/omarchy-mesh --enable
 ```
 
-1. Adicione o widget à barra nos dois PCs. No primeiro uso, o Mesh procura outro PC na rede local. Se faltarem pacotes, o Omarchy abre um terminal para pedir autorização. Você não precisa digitar comandos.
+1. Adicione o widget à barra nos dois PCs. Escolha a rede e clique em **Instalar e conectar** em cada PC para iniciar a configuração. Se faltarem pacotes, o Omarchy abre um terminal para pedir autorização. Você não precisa digitar comandos.
 2. Se aparecer mais de um PC, selecione o endereço do outro. Compare o código completo nas duas telas e clique em **Parear** em ambas somente se os códigos forem iguais. Isso permite que o outro PC controle o mouse e o teclado.
 3. O Mesh salva as autorizações, escolhe bordas opostas e inicia o compartilhamento. Ajuste a posição em **Telas**. Com a reconexão ligada, o Mesh retoma o compartilhamento ao iniciar o widget, a menos que você o tenha desligado.
 
